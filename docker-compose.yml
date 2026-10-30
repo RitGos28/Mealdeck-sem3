@@ -52,6 +52,9 @@ services:
       ACCOUNT_DELETION_PROTECTED: ${ACCOUNT_DELETION_PROTECTED:-student@bennett.edu.in}
       # Your own test logins, left out of the admin Overview's pitch numbers.
       PITCH_TEST_ACCOUNTS: ${PITCH_TEST_ACCOUNTS:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_REAL_EMAIL: ${BOOTSTRAP_ADMIN_REAL_EMAIL:-}
       MEALDECK_UPLOAD_DIR: /app/uploads
       # One JSON object per log line (Elastic Common Schema), so logs can be
       # searched by level, logger or message. Set here, not in
