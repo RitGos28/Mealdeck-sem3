@@ -59,6 +59,7 @@ function PastOrderRow({ order }) {
           <p className="shrink-0 font-semibold text-ink">₹{order.total}</p>
         </div>
         <p className="mt-0.5 truncate text-sm text-muted">{itemsSummary(order.items)}</p>
+        {order.demo && <p className="mt-0.5 text-xs font-semibold text-[#6b4e00]">Demo order · not sent to the stall</p>}
         <div className="mt-2 flex items-center justify-between gap-3">
           <p className="text-xs text-muted">{formatDay(order.pickupDate)} · Order #{order.id}</p>
           <StatusBadge status={order.status} />

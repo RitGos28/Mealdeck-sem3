@@ -15,28 +15,26 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class MenuController {
 
+    private final com.mealdeck.service.DemoAccounts demoAccounts;
     private final MenuService menuService;
     private final StudentRepository studentRepository;
-    private final com.mealdeck.repository.VendorRepository vendorRepository;
-    private final List<String> demoVendors;
 
-    public MenuController(MenuService menuService, StudentRepository studentRepository, com.mealdeck.repository.VendorRepository vendorRepository,
-            @org.springframework.beans.factory.annotation.Value("${mealdeck.demo.vendor-accounts:vendor@mealdeck.in}") List<String> demoVendors) {
+    public MenuController(MenuService menuService, StudentRepository studentRepository,
+com.mealdeck.service.DemoAccounts demoAccounts) {
+        this.demoAccounts = demoAccounts;
         this.menuService = menuService;
         this.studentRepository = studentRepository;
-        this.vendorRepository = vendorRepository;
-        this.demoVendors = demoVendors.stream().map(e -> e.trim().toLowerCase()).filter(e -> !e.isEmpty()).toList();
     }
 
     /** Every stall students can see. A stall run by a demo vendor login
      * (vendor@mealdeck.in, public for Play reviewers) is never listed: it's
      * a pretend stall, not a place to order. */
     @GetMapping("/api/stalls")
-    public List<StallDto> stalls() {
-        java.util.Set<Long> demoStalls = vendorRepository.findAll().stream()
-                .filter(vendor -> demoVendors.contains(vendor.getEmail().toLowerCase()) && vendor.getStall() != null)
-                .map(vendor -> vendor.getStall().getId())
-                .collect(java.util.stream.Collectors.toSet());
+    public List<StallDto> stalls(org.springframework.security.core.Authentication authentication) {
+        // Demo stalls only for the demo student, so reviewers can try the
+        // whole flow; nobody else ever sees them.
+        boolean demoStudent = authentication != null && demoAccounts.isDemo(authentication.getName());
+        java.util.Set<Long> demoStalls = demoStudent ? java.util.Set.of() : demoAccounts.demoStallIds();
         return menuService.listStalls().stream().filter(stall -> !demoStalls.contains(stall.getId())).map(StallDto::from).toList();
     }
 
@@ -44,6 +42,9 @@ public class MenuController {
     public void report(@PathVariable Long id, Authentication authentication) {
         Student student = studentRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (demoAccounts.isDemo(student.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This is the demo account, so reports aren't recorded");
+        }
         menuService.reportOutOfStock(id, student.getId());
     }
 }

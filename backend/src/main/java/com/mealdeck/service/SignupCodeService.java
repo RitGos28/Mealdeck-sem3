@@ -36,6 +36,7 @@ public class SignupCodeService {
     private static final Logger log = LoggerFactory.getLogger(SignupCodeService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    private final DemoAccounts demoAccounts;
     private final EmailCodeRepository emailCodeRepository;
     private final StudentRepository studentRepository;
     private final CodeMailer mailer;
@@ -43,7 +44,8 @@ public class SignupCodeService {
     private final com.mealdeck.repository.AdminRepository adminRepository;
     private final EmailStandingService emailStanding;
 
-    public SignupCodeService(EmailCodeRepository emailCodeRepository, StudentRepository studentRepository, CodeMailer mailer, Clock clock, com.mealdeck.repository.AdminRepository adminRepository, EmailStandingService emailStanding) {
+    public SignupCodeService(EmailCodeRepository emailCodeRepository, StudentRepository studentRepository, CodeMailer mailer, Clock clock, com.mealdeck.repository.AdminRepository adminRepository, EmailStandingService emailStanding, DemoAccounts demoAccounts) {
+        this.demoAccounts = demoAccounts;
         this.emailStanding = emailStanding;
         this.emailCodeRepository = emailCodeRepository;
         this.studentRepository = studentRepository;
@@ -69,6 +71,8 @@ public class SignupCodeService {
      * account, with the same answer either way. */
     @Transactional
     public void requestPasswordResetCode(String rawEmail) {
+        // The demo login's password is public and must stay as it is.
+        if (demoAccounts.isDemo(normalize(rawEmail))) return;
         requestCode(rawEmail, Purpose.PASSWORD_RESET);
     }
 

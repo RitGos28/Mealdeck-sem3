@@ -36,6 +36,7 @@ public class OrderService {
     /** How long a READY order waits to be collected before it's a no-show. */
     public static final Duration NO_SHOW_AFTER = Duration.ofMinutes(15);
 
+    private final DemoAccounts demoAccounts;
     private final OrderRepository orderRepository;
     private final MenuItemRepository menuItemRepository;
     private final StallRepository stallRepository;
@@ -55,7 +56,8 @@ public class OrderService {
             ApplicationEventPublisher events,
             Clock clock,
             AccountDeletionService accountDeletion,
-            EmailStandingService emailStanding) {
+            EmailStandingService emailStanding, DemoAccounts demoAccounts) {
+        this.demoAccounts = demoAccounts;
         this.emailStanding = emailStanding;
         this.orderRepository = orderRepository;
         this.stallRepository = stallRepository;
@@ -84,6 +86,8 @@ public class OrderService {
         emailStanding.requireCanOrder(student);
         String emailKey = emailStanding.keyFor(student.getEmail());
 
+        boolean demoStudent = demoAccounts.isDemo(student.getEmail());
+        java.util.Set<Long> demoStalls = demoAccounts.demoStallIds();
         Map<Long, Order> ordersByStall = new LinkedHashMap<>();
         for (OrderItemRequest line : request.items()) {
             if (line.quantity() <= 0) {
@@ -93,6 +97,9 @@ public class OrderService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No menu item " + line.menuItemId()));
             if (!item.isAvailable()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, item.getName() + " is out of stock");
+            }
+            if (demoStalls.contains(item.getStall().getId()) && !demoStudent) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No menu item " + line.menuItemId());
             }
             if (item.getStall().isListingOnly()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -104,6 +111,9 @@ public class OrderService {
                 slotService.requireBookable(item.getStall(), pickupTime);
                 Order created = new Order(item.getStall(), student, today, pickupTime);
                 created.setCustomerEmailKey(emailKey);
+                // The demo student at a demo stall: an ordinary order the demo
+                // vendor works through. At a real stall: a demo order no stall sees.
+                created.setDemo(demoStudent && !demoStalls.contains(stallId));
                 return created;
             });
             // Free choices are checked against the dish's own options, so an

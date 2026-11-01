@@ -55,6 +55,7 @@ export default function ReceiptToast({ orders }) {
         {orders.map((order) => (
           <div key={order.id} className="mt-2">
             <p className="font-sans text-xs font-semibold tracking-[.05em] text-muted uppercase">{order.stallName} · #{order.id} · pick up {formatTime(order.pickupTime)}</p>
+            {order.demo && <p className="font-sans text-xs font-semibold text-[#6b4e00]">Demo order: not sent to the stall</p>}
             {order.items.map((line, i) => (
               <div key={i} className="flex justify-between gap-3 py-0.5 text-[13px]">
                 <span className="truncate">{line.quantity}× {line.menuItemName}{line.choices && <span className="block text-[12px] text-muted">{line.choices}</span>}</span>

@@ -35,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/admin")
 public class AdminController {
 
+    private final com.mealdeck.service.DemoDataService demoDataService;
     private final MenuService menuService;
     private final OrderService orderService;
     private final AnalyticsService analyticsService;
@@ -44,7 +45,8 @@ public class AdminController {
     private final com.mealdeck.service.AccountDeletionService accountDeletion;
     private final com.mealdeck.service.EmailStandingService emailStanding;
 
-    public AdminController(MenuService menuService, OrderService orderService, AnalyticsService analyticsService, com.mealdeck.service.PitchService pitchService, AdminAccountService adminAccountService, StudentService studentService, com.mealdeck.service.AccountDeletionService accountDeletion, com.mealdeck.service.EmailStandingService emailStanding) {
+    public AdminController(MenuService menuService, OrderService orderService, AnalyticsService analyticsService, com.mealdeck.service.PitchService pitchService, AdminAccountService adminAccountService, StudentService studentService, com.mealdeck.service.AccountDeletionService accountDeletion, com.mealdeck.service.EmailStandingService emailStanding, com.mealdeck.service.DemoDataService demoDataService) {
+        this.demoDataService = demoDataService;
         this.accountDeletion = accountDeletion;
         this.emailStanding = emailStanding;
         this.menuService = menuService;
@@ -103,6 +105,19 @@ public class AdminController {
         OrderStatus next = parseStatus(request.status());
         Order order = orderService.advanceStatus(stallId, orderService.getOrderByCode(code).getId(), next);
         return OrderDto.from(order);
+    }
+
+    /** The admin "Demo data" tab: the public demo logins and their orders
+     * (which no stall sees). */
+    @GetMapping("/demo")
+    public java.util.Map<String, Object> demoData() {
+        return java.util.Map.of("accounts", demoDataService.accounts(),
+                "orders", demoDataService.demoOrders().stream().map(OrderDto::from).toList());
+    }
+
+    @DeleteMapping("/demo/orders")
+    public java.util.Map<String, Integer> clearDemoOrders() {
+        return java.util.Map.of("cleared", demoDataService.clearAll());
     }
 
     @GetMapping("/pitch")
