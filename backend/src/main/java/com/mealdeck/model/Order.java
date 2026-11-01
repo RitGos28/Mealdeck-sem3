@@ -76,6 +76,10 @@ public class Order {
     /** When the vendor marked it READY; the no-show countdown starts here. */
     private Instant readyAt;
 
+    /** Placed by a demo account (DemoAccounts): never shown to the stall,
+     * never counted, cleared nightly. Nullable: null means a real order. */
+    private Boolean demo;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 
@@ -142,6 +146,14 @@ public class Order {
 
     public LocalTime getPickupTime() {
         return pickupTime;
+    }
+
+    public boolean isDemo() {
+        return Boolean.TRUE.equals(demo);
+    }
+
+    public void setDemo(boolean demo) {
+        this.demo = demo;
     }
 
     public Instant getReadyAt() {

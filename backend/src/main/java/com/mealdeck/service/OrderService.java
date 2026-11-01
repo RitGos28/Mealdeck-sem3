@@ -45,6 +45,7 @@ public class OrderService {
     private final Clock clock;
     private final AccountDeletionService accountDeletion;
     private final EmailStandingService emailStanding;
+    private final DemoAccounts demoAccounts;
 
     public OrderService(
             OrderRepository orderRepository,
@@ -55,7 +56,8 @@ public class OrderService {
             ApplicationEventPublisher events,
             Clock clock,
             AccountDeletionService accountDeletion,
-            EmailStandingService emailStanding) {
+            EmailStandingService emailStanding, DemoAccounts demoAccounts) {
+        this.demoAccounts = demoAccounts;
         this.emailStanding = emailStanding;
         this.orderRepository = orderRepository;
         this.stallRepository = stallRepository;
@@ -104,6 +106,7 @@ public class OrderService {
                 slotService.requireBookable(item.getStall(), pickupTime);
                 Order created = new Order(item.getStall(), student, today, pickupTime);
                 created.setCustomerEmailKey(emailKey);
+                created.setDemo(demoAccounts.isDemo(student.getEmail()));
                 return created;
             });
             // Free choices are checked against the dish's own options, so an

@@ -27,7 +27,9 @@ public record OrderDto(
         /** When a READY order turns NO_SHOW if nobody collects it. */
         Instant noShowAt,
         BigDecimal total,
-        List<Item> items) {
+        List<Item> items,
+        /** A demo account's order: the stall never sees it. */
+        boolean demo) {
 
     /** choices: the student's picks as the stall reads them, or null. */
     public record Item(Long menuItemId, String menuItemName, int quantity, BigDecimal priceAtOrder, String choices) {

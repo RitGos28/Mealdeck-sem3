@@ -18,20 +18,20 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // same reasoning as StallRepository.findAllWithMenuItems).
     @Query("select distinct o from Order o "
             + "left join fetch o.items i left join fetch i.menuItem "
-            + "where o.stall.id = :stallId and o.pickupDate = :date "
+            + "where o.stall.id = :stallId and o.pickupDate = :date and (o.demo is null or o.demo = false) "
             + "order by o.pickupTime, o.createdAt")
     List<Order> findByStallIdAndPickupDateWithItems(@Param("stallId") Long stallId, @Param("date") LocalDate date);
 
     /** Orders that take up a place in a slot: everything but CANCELLED. A
      * NO_SHOW still used the kitchen's time, so it keeps its place. */
     @Query("select count(o) from Order o where o.stall.id = :stallId and o.pickupDate = :date "
-            + "and o.pickupTime = :time and o.status <> com.mealdeck.model.OrderStatus.CANCELLED")
+            + "and o.pickupTime = :time and o.status <> com.mealdeck.model.OrderStatus.CANCELLED and (o.demo is null or o.demo = false)")
     long countActiveInSlot(@Param("stallId") Long stallId, @Param("date") LocalDate date, @Param("time") LocalTime time);
 
     /** Same count as countActiveInSlot, for every slot of the day at once:
      * rows of [pickupTime, count]. */
     @Query("select o.pickupTime, count(o) from Order o where o.stall.id = :stallId and o.pickupDate = :date "
-            + "and o.status <> com.mealdeck.model.OrderStatus.CANCELLED group by o.pickupTime")
+            + "and o.status <> com.mealdeck.model.OrderStatus.CANCELLED and (o.demo is null or o.demo = false) group by o.pickupTime")
     List<Object[]> countActiveBySlot(@Param("stallId") Long stallId, @Param("date") LocalDate date);
 
     /** Before deleting a student account: their orders stay on the vendor's
@@ -57,7 +57,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     /** Whether the student has an order a stall is still working on. */
     boolean existsByStudentIdAndStatusIn(Long studentId, java.util.Collection<com.mealdeck.model.OrderStatus> statuses);
 
-    @Query("select distinct o.stall.id from Order o where o.pickupDate = :date")
+    @Query("select distinct o.stall.id from Order o where o.pickupDate = :date and (o.demo is null or o.demo = false)")
     List<Long> findStallIdsWithOrdersOn(@Param("date") LocalDate date);
 
     /** One bulk UPDATE rather than load-and-save, so an order the vendor
@@ -70,8 +70,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("select distinct o from Order o "
             + "left join fetch o.items i left join fetch i.menuItem "
-            + "left join fetch o.stall order by o.createdAt desc")
+            + "left join fetch o.stall where (o.demo is null or o.demo = false) order by o.createdAt desc")
     List<Order> findAllWithItems();
+
+    /** Demo accounts' orders, for the admin "Demo data" page only. */
+    @Query("select distinct o from Order o "
+            + "left join fetch o.items i left join fetch i.menuItem "
+            + "left join fetch o.stall where o.demo = true order by o.createdAt desc")
+    List<Order> findDemoWithItems();
 
     @Query("select o from Order o "
             + "left join fetch o.items i left join fetch i.menuItem "
