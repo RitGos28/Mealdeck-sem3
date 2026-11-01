@@ -76,6 +76,10 @@ public class Order {
     /** When the vendor marked it READY; the no-show countdown starts here. */
     private Instant readyAt;
 
+    /** The pickup time the student chose, when the stall has since moved
+     * the order to a later slot; null if never moved. */
+    private LocalTime movedFrom;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 
@@ -146,6 +150,32 @@ public class Order {
 
     public Instant getReadyAt() {
         return readyAt;
+    }
+
+    /** After checkout the student has GRACE to cancel; the stall only
+     * sees the order once it's over. */
+    public static final java.time.Duration GRACE = java.time.Duration.ofSeconds(10);
+
+    public boolean inGrace(Instant now) {
+        return status == OrderStatus.PLACED && createdAt.plus(GRACE).isAfter(now);
+    }
+
+    public Instant getSendsAt() {
+        return createdAt.plus(GRACE);
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public LocalTime getMovedFrom() {
+        return movedFrom;
+    }
+
+    /** The stall moves the order; the first time it chose is kept. */
+    public void moveTo(LocalTime pickupTime) {
+        if (movedFrom == null) movedFrom = this.pickupTime;
+        this.pickupTime = pickupTime;
     }
 
     public void setReadyAt(Instant readyAt) {

@@ -109,6 +109,12 @@ public class VendorController {
         return OrderDto.from(order);
     }
 
+    /** The kitchen moves an order to a later slot. */
+    @PatchMapping("/orders/{code}/pickup")
+    public OrderDto rescheduleOrder(Authentication authentication, @PathVariable String code, @RequestBody MenuItemRequests.RescheduleRequest request) {
+        return OrderDto.from(orderService.reschedule(ownStall(authentication).getId(), code, request.pickupTime()));
+    }
+
     private Stall ownStall(Authentication authentication) {
         Vendor vendor = vendorRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));

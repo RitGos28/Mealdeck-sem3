@@ -14,6 +14,8 @@ import java.util.List;
 public class Stall {
 
     public static final int DEFAULT_SLOT_CAPACITY = 15;
+    public static final int DEFAULT_FOOD_PER_SLOT = 20;
+    public static final int DEFAULT_DRINKS_PER_SLOT = 30;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -50,6 +52,12 @@ public class Stall {
      * after ddl-auto=update, and every new stall) means menu only. Unlike
      * ordersPaused it never resets by itself. */
     private Boolean listingOnly;
+
+    /** Items (not orders) one 15-min pickup slot takes, food and drinks
+     * apart: drinks are quicker. Nullable (ddl-auto=update, as above);
+     * null reads as the defaults. */
+    private Integer foodPerSlot;
+    private Integer drinksPerSlot;
 
     protected Stall() {
     }
@@ -127,5 +135,21 @@ public class Stall {
             return true;
         }
         return !now.isBefore(openTime) && !now.isAfter(closeTime);
+    }
+
+    public int getFoodPerSlot() {
+        return foodPerSlot != null ? foodPerSlot : DEFAULT_FOOD_PER_SLOT;
+    }
+
+    public void setFoodPerSlot(Integer foodPerSlot) {
+        this.foodPerSlot = foodPerSlot;
+    }
+
+    public int getDrinksPerSlot() {
+        return drinksPerSlot != null ? drinksPerSlot : DEFAULT_DRINKS_PER_SLOT;
+    }
+
+    public void setDrinksPerSlot(Integer drinksPerSlot) {
+        this.drinksPerSlot = drinksPerSlot;
     }
 }

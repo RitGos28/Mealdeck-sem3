@@ -55,6 +55,12 @@ public class OrderController {
         return orders.stream().map(OrderDto::from).toList();
     }
 
+    /** Cancel during the grace period, or after the stall moved the order. */
+    @PostMapping("/api/orders/{code}/cancel")
+    public OrderDto cancel(Authentication authentication, @PathVariable String code) {
+        return OrderDto.from(orderService.cancelByStudent(studentId(authentication), code));
+    }
+
     /** The logged-in student's own orders, newest first ("My orders"). */
     @GetMapping("/api/orders")
     public List<OrderDto> myOrders(Authentication authentication) {

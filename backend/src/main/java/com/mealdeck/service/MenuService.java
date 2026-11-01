@@ -106,6 +106,13 @@ public class MenuService {
 
     static final int MAX_SLOT_CAPACITY = 200;
 
+    private static int requireLimit(int value, String label) {
+        if (value < 1 || value > MAX_SLOT_CAPACITY) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, label + " must be between 1 and " + MAX_SLOT_CAPACITY);
+        }
+        return value;
+    }
+
     @Transactional
     public Stall updateStall(Long stallId, UpdateStallRequest request) {
         Stall stall = getStall(stallId);
@@ -115,6 +122,12 @@ public class MenuService {
                         "Orders per slot must be between 1 and " + MAX_SLOT_CAPACITY);
             }
             stall.setSlotCapacity(request.slotCapacity());
+        }
+        if (request.foodPerSlot() != null) {
+            stall.setFoodPerSlot(requireLimit(request.foodPerSlot(), "Food items per slot"));
+        }
+        if (request.drinksPerSlot() != null) {
+            stall.setDrinksPerSlot(requireLimit(request.drinksPerSlot(), "Drinks per slot"));
         }
         if (request.openTime() != null) {
             stall.setOpenTime(request.openTime());
@@ -143,6 +156,7 @@ public class MenuService {
         MenuItem item = new MenuItem(stall, request.name(), request.price(), request.veg());
         item.setCategory(cleanCategory(request.category()));
         item.setChoices(MenuChoices.store(request.choices()));
+        item.setDrink(request.drink());
         return menuItemRepository.save(item);
     }
 
@@ -178,6 +192,9 @@ public class MenuService {
         }
         if (request.choices() != null) {
             item.setChoices(MenuChoices.store(request.choices()));
+        }
+        if (request.drink() != null) {
+            item.setDrink(request.drink());
         }
         if (request.available() != null) {
             item.setAvailable(request.available());

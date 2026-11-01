@@ -34,7 +34,9 @@ public class QueueBroadcaster {
      * still bound here, and a fresh one reads exactly what was committed.
      * A failed push is only logged; the order itself already went through,
      * and pages refetch when they reconnect. */
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    // fallbackExecution: also when published outside a transaction, e.g.
+    // the refresh once an order's grace period ends (OrderService).
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     public void onQueueChanged(QueueChangedEvent event) {
         try {

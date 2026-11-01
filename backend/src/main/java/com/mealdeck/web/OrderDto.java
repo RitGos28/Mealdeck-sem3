@@ -27,7 +27,12 @@ public record OrderDto(
         /** When a READY order turns NO_SHOW if nobody collects it. */
         Instant noShowAt,
         BigDecimal total,
-        List<Item> items) {
+        List<Item> items,
+        /** Until then the order is in its grace period: the student can
+         * cancel, and the stall doesn't see it yet. */
+        Instant sendsAt,
+        /** The time the student chose, if the stall moved it; else null. */
+        LocalTime movedFrom) {
 
     /** choices: the student's picks as the stall reads them, or null. */
     public record Item(Long menuItemId, String menuItemName, int quantity, BigDecimal priceAtOrder, String choices) {
@@ -58,6 +63,8 @@ public record OrderDto(
                         ? order.getReadyAt().plus(OrderService.NO_SHOW_AFTER)
                         : null,
                 total,
-                items);
+                items,
+                order.getSendsAt(),
+                order.getMovedFrom());
     }
 }

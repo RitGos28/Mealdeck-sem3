@@ -41,6 +41,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/menu-items/*/report").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.POST, "/api/orders").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/orders").hasRole("STUDENT")
+                        .requestMatchers(HttpMethod.POST, "/api/orders/*/cancel").hasRole("STUDENT")
                         .requestMatchers(HttpMethod.GET, "/api/orders/*").authenticated()
                         .anyRequest().permitAll());
         return http.build();

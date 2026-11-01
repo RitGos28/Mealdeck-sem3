@@ -24,30 +24,30 @@ public class QueueService {
     private final StallRepository stallRepository;
     private final OrderRepository orderRepository;
     private final SlotService slotService;
+    private final java.time.Clock clock;
 
-    public QueueService(StallRepository stallRepository, OrderRepository orderRepository, SlotService slotService) {
+    public QueueService(StallRepository stallRepository, OrderRepository orderRepository, SlotService slotService, java.time.Clock clock) {
         this.stallRepository = stallRepository;
         this.orderRepository = orderRepository;
         this.slotService = slotService;
+        this.clock = clock;
     }
 
-    /** Today's remaining pickup slots with how many orders each holds. */
+    /** Today's remaining pickup slots with how many food items and drinks
+     * each holds. Orders still in their grace period count: they hold
+     * their place from the moment they're placed. */
     @Transactional(readOnly = true)
     public List<SlotDto> slots(Long stallId) {
         Stall stall = stallRepository.findById(stallId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No stall " + stallId));
-        Map<LocalTime, Long> booked = new HashMap<>();
-        for (Object[] row : orderRepository.countActiveBySlot(stallId, slotService.today())) {
-            booked.put((LocalTime) row[0], (Long) row[1]);
-        }
-        int capacity = stall.getSlotCapacity();
+        SlotLoad load = SlotLoad.of(orderRepository.findByStallIdAndPickupDateWithItems(stallId, slotService.today()));
+        int food = stall.getFoodPerSlot();
+        int drinks = stall.getDrinksPerSlot();
         // A paused stall's slots all read as full: nothing can be booked.
         boolean paused = stall.isOrdersPaused();
         return slotService.upcomingSlots(stall).stream()
-                .map(time -> {
-                    long count = booked.getOrDefault(time, 0L);
-                    return new SlotDto(time, count, capacity, paused || count >= capacity);
-                })
+                .map(time -> new SlotDto(time, load.food(time), food, load.drinks(time), drinks,
+                        paused || (load.food(time) >= food && load.drinks(time) >= drinks)))
                 .toList();
     }
 
@@ -59,7 +59,7 @@ public class QueueService {
         List<QueueOrder> orders = new ArrayList<>();
         int ahead = 0;
         for (Order order : today) {
-            if (order.getStatus().isFinal()) {
+            if (order.getStatus().isFinal() || order.inGrace(clock.instant())) {
                 continue;
             }
             orders.add(new QueueOrder(
@@ -73,6 +73,23 @@ public class QueueService {
             ahead++;
         }
         boolean paused = stallRepository.findById(stallId).map(Stall::isOrdersPaused).orElse(false);
-        return new QueueSnapshot(stallId, paused, slots, orders);
+        return new QueueSnapshot(stallId, paused, slots, orders, batches(today));
+    }
+
+    /** Dishes still to be made (orders placed or being prepared), summed
+     * per slot, dish and picks. */
+    private List<QueueSnapshot.Batch> batches(List<Order> today) {
+        Map<String, QueueSnapshot.Batch> byKey = new java.util.LinkedHashMap<>();
+        for (Order order : today) {
+            if (order.getStatus() != OrderStatus.PLACED && order.getStatus() != OrderStatus.ACCEPTED) continue;
+            if (order.inGrace(clock.instant())) continue;
+            for (com.mealdeck.model.OrderItem line : order.getItems()) {
+                String key = order.getPickupTime() + "|" + line.getMenuItem().getId() + "|" + line.getChoices();
+                QueueSnapshot.Batch seen = byKey.get(key);
+                int quantity = (seen == null ? 0 : seen.quantity()) + line.getQuantity();
+                byKey.put(key, new QueueSnapshot.Batch(order.getPickupTime(), line.getMenuItem().getId(), line.getChoices(), quantity));
+            }
+        }
+        return List.copyOf(byKey.values());
     }
 }

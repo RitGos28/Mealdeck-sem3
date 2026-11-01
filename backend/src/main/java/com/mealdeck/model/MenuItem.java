@@ -44,6 +44,10 @@ public class MenuItem {
     @Column(length = 1500)
     private String choices;
 
+    /** Food or drink for the per-slot limits. Null means guess from the
+     * category or name (DishKinds); the stall can set it either way. */
+    private Boolean drink;
+
     protected MenuItem() {
     }
 
@@ -124,5 +128,13 @@ public class MenuItem {
 
     public void setChoices(String choices) {
         this.choices = choices;
+    }
+
+    public boolean isDrink() {
+        return drink != null ? drink : com.mealdeck.service.DishKinds.looksLikeDrink(category, name);
+    }
+
+    public void setDrink(Boolean drink) {
+        this.drink = drink;
     }
 }
