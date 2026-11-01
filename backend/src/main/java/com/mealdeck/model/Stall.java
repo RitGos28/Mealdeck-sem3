@@ -56,6 +56,10 @@ public class Stall {
     /** Items (not orders) one 15-min pickup slot takes, food and drinks
      * apart: drinks are quicker. Nullable (ddl-auto=update, as above);
      * null reads as the defaults. */
+    /** Admin-only: hide the stall from students entirely (menu and all).
+     * Null (every existing row, every new stall) means shown. */
+    private Boolean hidden;
+
     private Integer foodPerSlot;
     private Integer drinksPerSlot;
 
@@ -151,5 +155,13 @@ public class Stall {
 
     public void setDrinksPerSlot(Integer drinksPerSlot) {
         this.drinksPerSlot = drinksPerSlot;
+    }
+
+    public boolean isHidden() {
+        return Boolean.TRUE.equals(hidden);
+    }
+
+    public void setHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 }

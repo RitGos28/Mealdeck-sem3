@@ -54,6 +54,11 @@ public class MenuService {
         return stallRepository.findAllWithMenuItems();
     }
 
+    /** What students see: every stall the admin hasn't hidden. */
+    public List<Stall> listVisibleStalls() {
+        return stallRepository.findAllWithMenuItems().stream().filter(stall -> !stall.isHidden()).toList();
+    }
+
     /** One vote per student per item per cooldown window. Three different
      * students hide the item: a repeat vote after the cooldown still adds to
      * reportCount (the vendor's and analytics' total), but never counts
@@ -143,6 +148,12 @@ public class MenuService {
         }
         if (request.listingOnly() != null) {
             stall.setListingOnly(request.listingOnly());
+            if (!request.listingOnly()) {
+                stall.setOrdersPaused(false);
+            }
+        }
+        if (request.hidden() != null) {
+            stall.setHidden(request.hidden());
         }
         stallRepository.save(stall);
         // Capacity and closed-today both change which slots are bookable.

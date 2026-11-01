@@ -14,6 +14,7 @@ public record StallDto(
         int slotCapacity,
         boolean ordersPaused,
         boolean listingOnly,
+        boolean hidden,
         int foodPerSlot,
         int drinksPerSlot,
         List<MenuItemDto> items) {
@@ -29,6 +30,7 @@ public record StallDto(
                 stall.getSlotCapacity(),
                 stall.isOrdersPaused(),
                 stall.isListingOnly(),
+                stall.isHidden(),
                 stall.getFoodPerSlot(),
                 stall.getDrinksPerSlot(),
                 stall.getMenuItems().stream().map(MenuItemDto::from).toList());

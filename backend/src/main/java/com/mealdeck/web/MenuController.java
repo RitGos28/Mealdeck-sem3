@@ -25,7 +25,7 @@ public class MenuController {
 
     @GetMapping("/api/stalls")
     public List<StallDto> stalls() {
-        return menuService.listStalls().stream().map(StallDto::from).toList();
+        return menuService.listVisibleStalls().stream().map(StallDto::from).toList();
     }
 
     @PostMapping("/api/menu-items/{id}/report")

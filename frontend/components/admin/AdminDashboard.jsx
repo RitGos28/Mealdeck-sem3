@@ -95,8 +95,31 @@ function Stalls({ stalls, vendors, onChange }) {
 }
 
 function StallSettings({ stall, onSave }) {
-  const [openTime, setOpenTime] = useState(stall.openTime?.slice(0, 5) ?? ""); const [closeTime, setCloseTime] = useState(stall.closeTime?.slice(0, 5) ?? ""); const [closedToday, setClosedToday] = useState(stall.closedToday); const [slotCapacity, setSlotCapacity] = useState(String(stall.slotCapacity ?? 15)); const [takingOrders, setTakingOrders] = useState(!stall.listingOnly);
-  return <form onSubmit={(e) => { e.preventDefault(); onSave(stall.id, { openTime: openTime || null, closeTime: closeTime || null, closedToday, slotCapacity: Number(slotCapacity), listingOnly: !takingOrders }); }} className="flex flex-wrap items-center gap-2 text-sm"><label>Open <input className="ml-1 rounded border px-1 py-1" type="time" value={openTime} onChange={(e) => setOpenTime(e.target.value)} /></label><label>Close <input className="ml-1 rounded border px-1 py-1" type="time" value={closeTime} onChange={(e) => setCloseTime(e.target.value)} /></label><label>Per slot <input className="ml-1 w-16 rounded border px-1 py-1" type="number" min="1" max="200" required value={slotCapacity} onChange={(e) => setSlotCapacity(e.target.value)} /></label><label className="flex items-center gap-1"><input type="checkbox" checked={closedToday} onChange={(e) => setClosedToday(e.target.checked)} />Closed today</label><label className={`flex items-center gap-1 rounded-full px-2 py-1 font-semibold ${takingOrders ? "bg-[#e3f1df] text-[#173725]" : "bg-[#F0F2EF] text-gray-600"}`} title="Off: students see the menu marked Menu only, and can't pre-order"><input type="checkbox" checked={takingOrders} onChange={(e) => setTakingOrders(e.target.checked)} />Taking pre-orders</label><button className={subtle}>Save</button></form>;
+  const [openTime, setOpenTime] = useState(stall.openTime?.slice(0, 5) ?? "");
+  const [closeTime, setCloseTime] = useState(stall.closeTime?.slice(0, 5) ?? "");
+  const [closedToday, setClosedToday] = useState(stall.closedToday);
+  const [foodPerSlot, setFoodPerSlot] = useState(String(stall.foodPerSlot ?? 20));
+  const [drinksPerSlot, setDrinksPerSlot] = useState(String(stall.drinksPerSlot ?? 30));
+  const [shown, setShown] = useState(!stall.hidden);
+  const [takingOrders, setTakingOrders] = useState(!stall.listingOnly);
+  const pill = (on) => `flex items-center gap-1 rounded-full px-2 py-1 font-semibold ${on ? "bg-[#e3f1df] text-[#173725]" : "bg-[#F0F2EF] text-gray-600"}`;
+  function save(e) {
+    e.preventDefault();
+    onSave(stall.id, { openTime: openTime || null, closeTime: closeTime || null, closedToday, foodPerSlot: Number(foodPerSlot), drinksPerSlot: Number(drinksPerSlot), hidden: !shown, listingOnly: !takingOrders });
+  }
+  return (
+    <form onSubmit={save} className="flex max-w-xl flex-wrap items-center justify-end gap-2 text-sm">
+      <label>Open <input className="ml-1 rounded border px-1 py-1" type="time" value={openTime} onChange={(e) => setOpenTime(e.target.value)} /></label>
+      <label>Close <input className="ml-1 rounded border px-1 py-1" type="time" value={closeTime} onChange={(e) => setCloseTime(e.target.value)} /></label>
+      <label title="Food items (not orders) one 15-min pickup slot takes">Food/slot <input className="ml-1 w-14 rounded border px-1 py-1" type="number" min="1" max="200" required value={foodPerSlot} onChange={(e) => setFoodPerSlot(e.target.value)} /></label>
+      <label title="Drinks one 15-min pickup slot takes">Drinks/slot <input className="ml-1 w-14 rounded border px-1 py-1" type="number" min="1" max="200" required value={drinksPerSlot} onChange={(e) => setDrinksPerSlot(e.target.value)} /></label>
+      <label className="flex items-center gap-1"><input type="checkbox" checked={closedToday} onChange={(e) => setClosedToday(e.target.checked)} />Closed today</label>
+      <label className={pill(shown)} title="Off: students don't see this stall at all"><input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />Show menu to students</label>
+      <label className={pill(takingOrders)} title="Off: the menu shows as Menu only. On: takes pre-orders, and clears the vendor's own pause"><input type="checkbox" checked={takingOrders} onChange={(e) => setTakingOrders(e.target.checked)} />Taking pre-orders</label>
+      {stall.ordersPaused && takingOrders && <span className="text-xs text-[#9a4a3f]">Vendor paused orders; saving resumes them.</span>}
+      <button className={subtle}>Save</button>
+    </form>
+  );
 }
 
 function ItemRow({ item, onSave, onDelete }) {

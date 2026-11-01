@@ -96,7 +96,7 @@ public class OrderService {
             if (!item.isAvailable()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, item.getName() + " is out of stock");
             }
-            if (item.getStall().isListingOnly()) {
+            if (item.getStall().isListingOnly() || item.getStall().isHidden()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         item.getStall().getName() + " isn't taking pre-orders yet. Order at the counter for now");
             }

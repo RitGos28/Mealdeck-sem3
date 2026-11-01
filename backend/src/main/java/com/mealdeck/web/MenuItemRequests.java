@@ -33,13 +33,20 @@ public class MenuItemRequests {
     /** listingOnly is admin-only; the vendor endpoint refuses it. */
     /** foodPerSlot / drinksPerSlot: items (not orders) one pickup slot
      * takes. slotCapacity is the old orders-per-slot limit, no longer used. */
-    public record UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused, Boolean listingOnly, Integer foodPerSlot, Integer drinksPerSlot) {
+    /** listingOnly and hidden are admin-only (the vendor endpoint refuses
+     * them). Opening a stall (listingOnly false) also clears the vendor's
+     * own pause: the admin's call wins. */
+    public record UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused, Boolean listingOnly, Integer foodPerSlot, Integer drinksPerSlot, Boolean hidden) {
         public UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused) {
-            this(openTime, closeTime, closedToday, slotCapacity, ordersPaused, null, null, null);
+            this(openTime, closeTime, closedToday, slotCapacity, ordersPaused, null, null, null, null);
         }
 
         public UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused, Boolean listingOnly) {
-            this(openTime, closeTime, closedToday, slotCapacity, ordersPaused, listingOnly, null, null);
+            this(openTime, closeTime, closedToday, slotCapacity, ordersPaused, listingOnly, null, null, null);
+        }
+
+        public UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused, Boolean listingOnly, Integer foodPerSlot, Integer drinksPerSlot) {
+            this(openTime, closeTime, closedToday, slotCapacity, ordersPaused, listingOnly, foodPerSlot, drinksPerSlot, null);
         }
     }
 
