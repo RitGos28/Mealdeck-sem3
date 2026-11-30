@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Header from "../layout/Header";
 import VendorMenu from "./VendorMenu";
@@ -13,6 +13,23 @@ import { AlertsToggle, useNewOrderAlerts } from "./NewOrderAlerts";
 // socket that can't connect at all.
 const REFRESH_MS = 60000;
 
+// Whether the browser thinks it has a connection. Starts true so the server
+// render and first paint agree; the real value arrives in the effect.
+function useOnline() {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return online;
+}
+
 // The next step(s) a vendor can take from each status; mirrors
 // OrderStatus.canTransitionTo on the backend.
 const ACTIONS = {
@@ -23,9 +40,10 @@ const ACTIONS = {
   NO_SHOW: [{ to: "COMPLETED", label: "Picked up late" }],
 };
 
-function OrderCard({ order, onUpdated, readOnly }) {
+function OrderCard({ order, onUpdated, onReload, readOnly }) {
   const [busy, setBusy] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [confirmingBlock, setConfirmingBlock] = useState(false);
   const [error, setError] = useState(null);
   const final = FINAL_STATUSES.includes(order.status);
   // Past days are history; only today's orders can still be moved along.
@@ -41,6 +59,23 @@ function OrderCard({ order, onUpdated, readOnly }) {
     } finally {
       setBusy(false);
       setConfirmingCancel(false);
+    }
+  }
+
+  // Stops pre-orders from this customer at this stall only (30 days, or until
+  // lifted). The counter still works for them. A person can have several
+  // orders in the list, so reload instead of patching just this card.
+  async function setBlocked(blocked) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/api/vendor/orders/${order.code}/block`, { method: blocked ? "POST" : "DELETE" });
+      await onReload();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+      setConfirmingBlock(false);
     }
   }
 
@@ -89,6 +124,20 @@ function OrderCard({ order, onUpdated, readOnly }) {
           <button disabled={busy} onClick={() => setConfirmingCancel(true)} className="px-2 py-2 text-xs font-semibold text-gray-400 hover:text-[#9a4a3f]">Cancel</button>
         ))}
       </div>
+      {order.blockedHere ? (
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#9a4a3f]">
+          Blocked by you from pre-ordering here
+          {!readOnly && <button disabled={busy} onClick={() => setBlocked(false)} className="rounded-full border border-[#e5e7e0] px-3 py-1.5 text-[#12180f] hover:border-[#3f6b3a] disabled:opacity-50">Lift block</button>}
+        </p>
+      ) : !readOnly && (order.status === "NO_SHOW" || order.recentNoShows > 0) && (confirmingBlock ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-gray-500">Stop pre-orders from {order.customerName} at your stall for 30 days? They can still buy at the counter.</span>
+          <button disabled={busy} onClick={() => setBlocked(true)} className="rounded-full bg-[#9a4a3f] px-3 py-1.5 font-semibold text-white disabled:opacity-50">Yes, block</button>
+          <button disabled={busy} onClick={() => setConfirmingBlock(false)} className="rounded-full border border-[#e5e7e0] px-3 py-1.5 font-semibold">Keep</button>
+        </div>
+      ) : (
+        <button disabled={busy} onClick={() => setConfirmingBlock(true)} className="mt-3 text-xs font-semibold text-gray-400 hover:text-[#9a4a3f]">Block this customer from pre-ordering</button>
+      ))}
       {error && <p className="mt-2 text-xs text-[#9a4a3f]" role="alert">{error}</p>}
     </article>
   );
@@ -143,20 +192,22 @@ function PauseOrders({ stall, onSaved }) {
     }
   }
 
+  // A big, full-width button at the top of the screen: in a lunch rush the
+  // stall needs to hit it with a floury thumb, not hunt for a small pill.
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="mb-6">
       <button
         type="button"
         role="switch"
         aria-checked={stall.ordersPaused}
         disabled={saving}
         onClick={toggle}
-        className={`rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-50 ${stall.ordersPaused ? "bg-[#9a4a3f] text-white hover:bg-[#843f35]" : "border border-[#c9d1c2] bg-white text-[#12180f] hover:border-[#9a4a3f]"}`}
+        className={`flex min-h-16 w-full flex-col items-center justify-center rounded-2xl px-4 py-3 text-center disabled:opacity-50 ${stall.ordersPaused ? "bg-[#9a4a3f] text-white hover:bg-[#843f35]" : "bg-[#173725] text-white hover:bg-[#1f4a31]"}`}
       >
-        {stall.ordersPaused ? "Orders paused · Resume" : "Pause new orders"}
+        <span className="font-display text-xl font-bold">{stall.ordersPaused ? "Orders paused. Tap to resume" : "Taking orders. Tap to pause"}</span>
+        <span className="text-xs opacity-80">{stall.ordersPaused ? "Students can't place new orders. Orders you already have carry on. Resets at midnight." : "Pausing stops new orders only. Orders you already have carry on."}</span>
       </button>
-      {stall.ordersPaused && <span className="text-xs text-[#9a4a3f]">Students can&apos;t place new orders. Resets at midnight.</span>}
-      {error && <span className="text-xs text-[#9a4a3f]" role="alert">{error}</span>}
+      {error && <p className="mt-2 text-xs text-[#9a4a3f]" role="alert">{error}</p>}
     </div>
   );
 }
@@ -192,6 +243,8 @@ export default function VendorOrders() {
   const [showFinished, setShowFinished] = useState(false);
   const [view, setView] = useState("orders");
   const [date, setDate] = useState(campusToday);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const online = useOnline();
   const viewingToday = date === campusToday();
 
   const load = useCallback(() => Promise.all([
@@ -202,6 +255,7 @@ export default function VendorOrders() {
       setStall(stallData);
       setOrders(orderData);
       setLoadError(null);
+      setLastUpdated(new Date());
     },
     (err) => {
       if (err.status === 401 || err.status === 403) {
@@ -217,6 +271,14 @@ export default function VendorOrders() {
     const timer = setInterval(load, REFRESH_MS);
     return () => clearInterval(timer);
   }, [load]);
+
+  // Back online: catch up on anything that arrived meanwhile, now, not at the
+  // next minute's refresh.
+  const wasOnline = useRef(true);
+  useEffect(() => {
+    if (online && !wasOnline.current) load();
+    wasOnline.current = online;
+  }, [online, load]);
 
   // The public queue topic carries no names or phone numbers, so a push is
   // only a cue to reload the full list through the logged-in vendor API.
@@ -275,7 +337,6 @@ export default function VendorOrders() {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-4">
                 {stall && <SlotCapacity key={stall.slotCapacity} stall={stall} onSaved={setStall} />}
-                {stall && <PauseOrders stall={stall} onSaved={setStall} />}
                 {stall && <AlertsToggle alerts={alerts} />}
               </div>
               {stall && <LiveIndicator connected={connected} />}
@@ -283,7 +344,16 @@ export default function VendorOrders() {
           )}
         </div>
 
-        {loadError && <p className="mb-6 rounded-xl bg-[#fbe9e7] px-4 py-3 text-sm text-[#9a4a3f]">{loadError}</p>}
+        {viewingToday && stall && <PauseOrders stall={stall} onSaved={setStall} />}
+
+        {viewingToday && (!online || loadError) && (
+          <div role="alert" className="mb-6 rounded-2xl bg-[#9a4a3f] px-4 py-4 text-white">
+            <p className="font-display text-xl font-bold">{online ? "Can't reach MealDeck" : "You're offline"}</p>
+            <p className="text-sm">New orders may not show up until the connection is back. Check wifi or switch to mobile data.{lastUpdated && ` Last updated ${lastUpdated.toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}.`}</p>
+            {online && loadError && <p className="mt-1 text-xs opacity-80">{loadError}</p>}
+          </div>
+        )}
+        {!viewingToday && loadError && <p className="mb-6 rounded-xl bg-[#fbe9e7] px-4 py-3 text-sm text-[#9a4a3f]">{loadError}</p>}
 
         {orders && (
           <>
@@ -303,7 +373,7 @@ export default function VendorOrders() {
               <section key={time} className="mb-6">
                 <h2 className="font-display mb-2 text-lg font-bold">{time === "none" ? "No pickup time" : `Pickup ${formatTime(time)}`}</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {slotOrders.map((order) => <OrderCard key={order.id} order={order} onUpdated={handleUpdated} readOnly={!viewingToday} />)}
+                  {slotOrders.map((order) => <OrderCard key={order.id} order={order} onUpdated={handleUpdated} onReload={load} readOnly={!viewingToday} />)}
                 </div>
               </section>
             ))}
