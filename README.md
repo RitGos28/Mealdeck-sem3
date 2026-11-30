@@ -11,12 +11,14 @@ Pre-order food from Bennett University's campus stalls, pick a pickup slot, and 
 - **Sign up with a Bennett email:** the address must end in `@bennett.edu.in`, and a 6-digit code is emailed (through Resend) to prove it's yours. Codes expire after 5 minutes.
 - **Pre-order** from one or more stalls, each with its own 15-minute pickup slot. Ordering needs a login. Your name and contact come from your account, and the bag is kept while you log in.
 - **Live queue:** the order page shows "N orders ahead of you" and flips to "Ready now!" the moment the stall marks it ready, with no refresh.
+- **Pickup pass:** each live order carries a QR code. Students can opt in to a browser notification when it becomes ready.
 - **Live slot fill levels** at checkout (for example "11/15"). Full slots grey out as they fill.
 - Report an item as out of stock. Three different students hide it until the stall restocks or the day resets at midnight.
 
 **Vendors**
 - Today's orders, grouped by pickup slot, appear instantly as they're placed.
 - Move orders along: accept, ready, picked up. A ready order not collected within 15 minutes becomes a no-show automatically.
+- **QR pickup:** scan the student&apos;s pickup pass at the counter to mark a ready order collected; a manual code entry works on devices without a camera scanner.
 - Set **orders per slot** (1-200, default 15), opening hours and "closed today", and manage menu items.
 - **Pause new orders** during a rush. The stall stays open and keeps working through its existing orders, while students see "Pre-orders paused" and the slots grey out live. The pause lifts itself at midnight; "closed today" stays on until it's turned off by hand.
 - **Order history:** pick any past day to see its orders, read-only, with a summary of orders, pickups, no-shows, cancellations and money collected.
