@@ -8,6 +8,7 @@ import { api, formatInstant, formatTime } from "../../lib/api";
 import { LiveIndicator, useLiveTopic } from "../../lib/liveQueue";
 import { FINAL_STATUSES, StatusBadge } from "../../lib/orderStatus";
 import { AlertsToggle, useNewOrderAlerts } from "./NewOrderAlerts";
+import PickupScanner from "./PickupScanner";
 
 // New orders arrive over the live socket; this slow refresh only covers a
 // socket that can't connect at all.
@@ -288,6 +289,7 @@ export default function VendorOrders() {
         {orders && (
           <>
             {!viewingToday && <DaySummary orders={orders} />}
+            {viewingToday && <PickupScanner onPickedUp={handleUpdated} />}
             {viewingToday && <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
               {[["To accept", count("PLACED")], ["Preparing", count("ACCEPTED")], ["Ready", count("READY")]].map(([label, value]) => (
                 <div key={label} className="rounded-2xl border border-[#e5e7e0] bg-white p-3 sm:p-4">

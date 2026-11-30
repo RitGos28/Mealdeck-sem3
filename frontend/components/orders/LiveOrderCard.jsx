@@ -5,6 +5,8 @@ import { api, formatInstant, formatTime } from "../../lib/api";
 import { LiveIndicator, useLiveTopic } from "../../lib/liveQueue";
 import { FINAL_STATUSES, STATUS_LABELS, STATUS_STYLES } from "../../lib/orderStatus";
 import { NewStampWatcher } from "../student/passport/PassportViews";
+import PickupPass from "./PickupPass";
+import OrderNotifications from "./OrderNotifications";
 
 // The server renders the order once; after that its stall's live queue
 // keeps the status and place in line current. A finished order drops out
@@ -73,6 +75,10 @@ export default function LiveOrderCard({ initialOrder }) {
         ))}
       </ul>
       <div className="mt-3 flex justify-between border-t border-line pt-3 font-semibold text-ink"><span>Total</span><span>₹{order.total}</span></div>
+      {!final && <>
+        <OrderNotifications order={order} />
+        <PickupPass order={order} />
+      </>}
       <NewStampWatcher order={order} wasLive={wasLive} />
     </article>
   );
