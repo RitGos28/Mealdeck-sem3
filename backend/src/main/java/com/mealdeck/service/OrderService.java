@@ -46,6 +46,7 @@ public class OrderService {
     private final AccountDeletionService accountDeletion;
     private final EmailStandingService emailStanding;
     private final ActivityLogService activityLog;
+    private final StallBlockService stallBlocks;
     private final int maxOpenPerStall;
 
     public OrderService(
@@ -59,8 +60,10 @@ public class OrderService {
             AccountDeletionService accountDeletion,
             EmailStandingService emailStanding,
             ActivityLogService activityLog,
+            StallBlockService stallBlocks,
             @org.springframework.beans.factory.annotation.Value("${mealdeck.orders.max-open-per-stall:2}") int maxOpenPerStall) {
         this.maxOpenPerStall = maxOpenPerStall;
+        this.stallBlocks = stallBlocks;
         this.activityLog = activityLog;
         this.emailStanding = emailStanding;
         this.orderRepository = orderRepository;
@@ -108,6 +111,7 @@ public class OrderService {
 
             Order order = ordersByStall.computeIfAbsent(item.getStall().getId(), stallId -> {
                 LocalTime pickupTime = pickupTimes.get(stallId);
+                stallBlocks.requireNotBlocked(item.getStall(), emailKey);
                 slotService.requireBookable(item.getStall(), pickupTime);
                 Order created = new Order(item.getStall(), student, today, pickupTime);
                 created.setCustomerEmailKey(emailKey);

@@ -32,12 +32,21 @@ public record OrderDto(
          * 30 days (any stall), or null where it isn't shown. */
         Integer recentNoShows,
         /** Optional "Hostel + room" the student gave at checkout, or null. */
-        String hostelRoom) {
+        String hostelRoom,
+        /** Vendor screen only: this stall has blocked the customer from
+         * pre-ordering, or null where it isn't shown. */
+        Boolean blockedHere) {
 
     /** A copy carrying the vendor's no-show tag. */
     public OrderDto withRecentNoShows(int count) {
         return new OrderDto(id, code, stallId, stallName, customerName, customerContact, status, createdAt, pickupDate,
-                pickupTime, readyAt, noShowAt, total, items, count, hostelRoom);
+                pickupTime, readyAt, noShowAt, total, items, count, hostelRoom, blockedHere);
+    }
+
+    /** A copy carrying whether this stall has blocked the customer. */
+    public OrderDto withBlockedHere(boolean blocked) {
+        return new OrderDto(id, code, stallId, stallName, customerName, customerContact, status, createdAt, pickupDate,
+                pickupTime, readyAt, noShowAt, total, items, recentNoShows, hostelRoom, blocked);
     }
 
     /** choices: the student's picks as the stall reads them, or null. */
@@ -71,6 +80,7 @@ public record OrderDto(
                 total,
                 items,
                 null,
-                order.getHostelRoom());
+                order.getHostelRoom(),
+                null);
     }
 }
