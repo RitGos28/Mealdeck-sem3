@@ -1,13 +1,15 @@
 import MessPage from "../../components/student/mess/MessPage";
+import { baseOpenGraph } from "../../lib/seo";
 
 export const metadata = {
   title: "Bennett University mess menu today",
   description:
-    "Today's Bennett University hostel mess menu for breakfast, lunch, snacks and dinner, copied in by hostellers. Student-built, not official.",
+    "Bennett University's hostel mess menu for breakfast, lunch, snacks and dinner, added by students when they have it. Student-built, not official.",
   alternates: { canonical: "/mess" },
   openGraph: {
+    ...baseOpenGraph,
     title: "Bennett University mess menu today · MealDeck",
-    description: "Today's Bennett University hostel mess menu, copied in by hostellers. Student-built, not official.",
+    description: "Bennett University's hostel mess menu, added by students when they have it. Student-built, not official.",
     url: "/mess",
   },
 };

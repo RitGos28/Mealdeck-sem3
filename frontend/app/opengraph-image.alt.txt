@@ -1,1 +1,0 @@
-MealDeck: menus and prices from Bennett University campus food stalls. Student-built, not official.

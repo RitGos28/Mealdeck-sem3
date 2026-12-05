@@ -2,6 +2,7 @@ import { cache, Suspense } from "react";
 import MenuExperience from "../components/MealDeckApp";
 import MenuSkeleton from "../components/MenuSkeleton";
 import demoStalls from "../data/demoMenu";
+import { baseOpenGraph } from "../lib/seo";
 
 // Server component: fetches the backend directly, same pattern
 // mealdeck_deployed/frontend documents (BACKEND_INTERNAL_URL). No client
@@ -27,7 +28,8 @@ export async function generateMetadata({ searchParams }) {
   } catch {
     return {};
   }
-  if (!stall) return { alternates: { canonical: "/" } };
+  // An unknown id renders the home page: keep that copy out of the index.
+  if (!stall) return { alternates: { canonical: "/" }, robots: { index: false } };
   const title = `${stall.name} menu & prices, Bennett University`;
   const description = `${stall.items.length} dishes with prices from ${stall.name} on the Bennett University campus. Student-built, not an official university service.`;
   const url = `/?stall=${stall.id}`;
@@ -36,7 +38,7 @@ export async function generateMetadata({ searchParams }) {
     title: { absolute: `${title} · MealDeck` },
     description,
     alternates: { canonical: url },
-    openGraph: { title: `${title} · MealDeck`, description, url },
+    openGraph: { ...baseOpenGraph, title: `${title} · MealDeck`, description, url },
   };
 }
 
