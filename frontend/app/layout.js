@@ -28,11 +28,28 @@ const dmSerif = localFont({
   src: [{ path: "./fonts/dm-serif-display-latin-400-normal.woff2", weight: "400" }],
 });
 
+const SITE_URL = "https://mealdeck.in";
+const DESCRIPTION =
+  "Menus and prices from Bennett University campus food stalls in one place, plus today's mess menu. Student-built, not an official university service.";
+
 export const metadata = {
-  title: "MealDeck",
-  description: "Every campus food stall's menu and prices in one place. Pre-ordering opens stall by stall; you pay at the counter.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "MealDeck: Bennett University food stall menus & prices",
+    template: "%s · MealDeck",
+  },
+  description: DESCRIPTION,
   applicationName: "MealDeck",
   appleWebApp: { capable: true, title: "MealDeck", statusBarStyle: "black-translucent" },
+  openGraph: {
+    type: "website",
+    siteName: "MealDeck",
+    locale: "en_IN",
+    url: "/",
+    title: "MealDeck: Bennett University food stall menus & prices",
+    description: DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // Tints the mobile browser's toolbar to match the green band.

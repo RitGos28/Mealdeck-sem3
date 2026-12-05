@@ -3,7 +3,7 @@ import AuthForm from "../../../components/auth/AuthForm";
 import Field from "../../../components/auth/Field";
 import NotOfficial from "../../../components/layout/NotOfficial";
 
-export const metadata = { title: "Vendor login · MealDeck" };
+export const metadata = { title: "Vendor login", robots: { index: false } };
 
 export default function VendorLoginPage() {
   return (

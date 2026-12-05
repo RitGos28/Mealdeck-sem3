@@ -1,7 +1,7 @@
 import AuthCard from "../../components/auth/AuthCard";
 import StudentAuth from "../../components/auth/StudentAuth";
 
-export const metadata = { title: "Log in · MealDeck" };
+export const metadata = { title: "Log in", robots: { index: false } };
 
 // Only same-site paths, so ?next= can't bounce someone to another site.
 function safeNext(value) {
