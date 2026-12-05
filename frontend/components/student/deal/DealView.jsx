@@ -233,7 +233,7 @@ function DishCard({ entry, demoMode, onDecide }) {
       <div className="shrink-0 px-6 pt-4 pb-12 text-center">
         <p className="truncate text-xs font-semibold tracking-[.05em] text-mint-ink uppercase">{stall.name}{item.category ? ` · ${item.category}` : ""}</p>
         <h2 className="mt-2 line-clamp-2 font-serif text-[28px] leading-[1.1]">{item.name}</h2>
-        <p className="mt-2 text-[13px] text-muted">{status.listing ? "Menu only · order at the counter" : status.label}</p>
+        <p className="mt-2 text-[13px] text-muted">{status.external ? `Menu only · order on ${stall.externalOrderName || "its own app"}` : status.listing ? "Menu only · order at the counter" : status.label}</p>
       </div>
       {hint !== 0 && (
         <span aria-hidden="true" className={`absolute top-6 rounded-lg border-2 px-2 py-0.5 text-sm font-bold tracking-[.08em] uppercase ${hint > 0 ? "left-1/2 -translate-x-1/2 border-deck text-deck" : "left-1/2 -translate-x-1/2 border-danger text-danger"}`}>

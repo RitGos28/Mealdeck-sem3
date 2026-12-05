@@ -150,10 +150,54 @@ public class MenuService {
         if (request.listingOnly() != null) {
             stall.setListingOnly(request.listingOnly());
         }
+        if (request.externalOrderUrl() != null || request.externalOrderName() != null) {
+            String url = request.externalOrderUrl() != null ? request.externalOrderUrl().strip() : stall.getExternalOrderUrl();
+            String name = request.externalOrderName() != null ? request.externalOrderName().strip() : stall.getExternalOrderName();
+            if (url == null || url.isEmpty()) {
+                stall.setExternalOrder(null, null);
+            } else {
+                stall.setExternalOrder(checkedOrderUrl(url), checkedOrderName(name));
+            }
+        }
+        if (stall.getExternalOrderUrl() != null && !stall.isListingOnly()) {
+            // One way to order per stall: its own app, or MealDeck, not both.
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A stall with its own order link stays menu only on MealDeck. Remove the link to open pre-orders here.");
+        }
         stallRepository.save(stall);
         // Capacity and closed-today both change which slots are bookable.
         events.publishEvent(new QueueChangedEvent(stallId));
         return getStallWithItems(stallId);
+    }
+
+    static final int MAX_ORDER_URL_LENGTH = 500;
+    static final int MAX_ORDER_NAME_LENGTH = 60;
+
+    /** Only a plain https link with a host: students tap it, so no
+     * javascript:, http: or relative links. */
+    private static String checkedOrderUrl(String url) {
+        java.net.URI uri;
+        try {
+            uri = new java.net.URI(url);
+        } catch (java.net.URISyntaxException e) {
+            uri = null;
+        }
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || url.length() > MAX_ORDER_URL_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The order link must be a full https:// address, up to " + MAX_ORDER_URL_LENGTH + " characters");
+        }
+        return url;
+    }
+
+    private static String checkedOrderName(String name) {
+        if (name == null || name.isEmpty()) {
+            return null;
+        }
+        if (name.length() > MAX_ORDER_NAME_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Keep the link's name under " + MAX_ORDER_NAME_LENGTH + " characters, like \"the Domino's app\"");
+        }
+        return name;
     }
 
     @Transactional

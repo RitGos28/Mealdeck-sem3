@@ -51,6 +51,17 @@ public class Stall {
      * ordersPaused it never resets by itself. */
     private Boolean listingOnly;
 
+    /** Admin-only: a stall that takes orders on its own app or site
+     * (Domino's, Subway, Greenox). MealDeck shows its menu for reference and
+     * sends students to this link to order. Null means no link. */
+    @Column(length = 500)
+    private String externalOrderUrl;
+
+    /** Where the link goes, as students should read it: "the Domino's app".
+     * Null shows "its own app". */
+    @Column(length = 60)
+    private String externalOrderName;
+
     protected Stall() {
     }
 
@@ -108,6 +119,20 @@ public class Stall {
 
     public void setListingOnly(boolean listingOnly) {
         this.listingOnly = listingOnly;
+    }
+
+    public String getExternalOrderUrl() {
+        return externalOrderUrl;
+    }
+
+    public String getExternalOrderName() {
+        return externalOrderName;
+    }
+
+    /** Null url removes the link and its name. */
+    public void setExternalOrder(String url, String name) {
+        this.externalOrderUrl = url;
+        this.externalOrderName = url == null ? null : name;
     }
 
     public boolean isOrdersPaused() {

@@ -14,6 +14,8 @@ public record StallDto(
         int slotCapacity,
         boolean ordersPaused,
         boolean listingOnly,
+        String externalOrderUrl,
+        String externalOrderName,
         List<MenuItemDto> items) {
 
     public static StallDto from(Stall stall) {
@@ -27,6 +29,8 @@ public record StallDto(
                 stall.getSlotCapacity(),
                 stall.isOrdersPaused(),
                 stall.isListingOnly(),
+                stall.getExternalOrderUrl(),
+                stall.getExternalOrderName(),
                 stall.getMenuItems().stream().map(MenuItemDto::from).toList());
     }
 }

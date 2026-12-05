@@ -22,8 +22,15 @@ public class MenuItemRequests {
         }
     }
 
-    /** listingOnly is admin-only; the vendor endpoint refuses it. */
-    public record UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused, Boolean listingOnly) {
+    /** listingOnly and the external order link are admin-only; the vendor
+     * endpoint refuses them. For the link, null leaves it unchanged and a
+     * blank string removes it. */
+    public record UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused, Boolean listingOnly,
+            String externalOrderUrl, String externalOrderName) {
+        public UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused, Boolean listingOnly) {
+            this(openTime, closeTime, closedToday, slotCapacity, ordersPaused, listingOnly, null, null);
+        }
+
         public UpdateStallRequest(java.time.LocalTime openTime, java.time.LocalTime closeTime, Boolean closedToday, Integer slotCapacity, Boolean ordersPaused) {
             this(openTime, closeTime, closedToday, slotCapacity, ordersPaused, null);
         }

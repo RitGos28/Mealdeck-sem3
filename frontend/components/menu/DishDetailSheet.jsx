@@ -3,6 +3,7 @@
 import BagSheet from "../BagSheet";
 import { VegDot } from "./MenuItemCard";
 import PreorderAsk from "../student/PreorderAsk";
+import ExternalOrderLink, { externalOrderName } from "../student/ExternalOrderLink";
 import { VoteButtons } from "./DishVotes";
 
 // Every size and option of a dish, read-only, for a stall that isn't taking
@@ -79,6 +80,12 @@ export default function DishDetailSheet({ dish, stall, user, cheaper = [], onOpe
           </section>
         ))}
 
+        {stall.externalOrderUrl ? (
+          <div>
+            <ExternalOrderLink stall={stall} className="w-full" />
+            <p className="mt-2 text-center text-xs text-muted">{stall.name} takes orders on {externalOrderName(stall)}. This menu is for reference.</p>
+          </div>
+        ) : (
         <div>
           <button type="button" disabled className="flex h-12 w-full items-center justify-center rounded-full bg-deck px-4 font-semibold text-white disabled:opacity-50">
             {stall.name} isn&apos;t taking pre-orders yet
@@ -86,6 +93,7 @@ export default function DishDetailSheet({ dish, stall, user, cheaper = [], onOpe
           <p className="mt-2 text-center text-xs text-muted">Order at the counter for now.</p>
           <PreorderAsk stall={stall} className="mt-3 flex flex-col items-center text-center" />
         </div>
+        )}
       </div>
     </BagSheet>
   );

@@ -29,6 +29,7 @@ export function useQueueLength(stall, demoMode) {
 }
 
 function StallMeta({ stall, queueLength }) {
+  if (stall.externalOrderUrl) return <span className="shrink-0 rounded-full bg-[#F0F2EF] px-2.5 py-1 text-xs font-semibold text-muted">Own app</span>;
   if (stall.listingOnly) return <span className="shrink-0 rounded-full bg-[#F0F2EF] px-2.5 py-1 text-xs font-semibold text-muted">Menu only</span>;
   if (stall.closedToday) return <span className="shrink-0 rounded-full bg-[#F0F2EF] px-2.5 py-1 text-xs font-semibold text-muted">Closed today</span>;
   if (stall.ordersPaused) return <span className="shrink-0 rounded-full bg-[#FBEDE6] px-2.5 py-1 text-xs font-semibold text-danger">Paused</span>;

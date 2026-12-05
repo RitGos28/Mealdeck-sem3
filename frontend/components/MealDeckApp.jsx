@@ -13,6 +13,7 @@ import MostLoved from "./student/MostLoved";
 import SimulatedDataBanner from "./layout/SimulatedDataBanner";
 import MessCard from "./student/mess/MessCard";
 import PreorderAsk from "./student/PreorderAsk";
+import ExternalOrderLink, { externalOrderName } from "./student/ExternalOrderLink";
 import ArrowGroup from "./ArrowGroup";
 import { useCurrentUser } from "../lib/useCurrentUser";
 import { bagCount, choiceText, dishContaining, dishFor, groupDishes, lineKey, needsSheet } from "../lib/menuDishes";
@@ -586,7 +587,12 @@ export default function MenuExperience({ stalls, demoMode }) {
         <>
           {!isDesktop && <StallTabs stalls={menuStalls} activeId={activeStall.id} onOpen={openStall} />}
           {desktopHeading}
-          {activeStall.listingOnly && (
+          {activeStall.externalOrderUrl ? (
+            <div className="rounded-2xl bg-[#F0F2EF] px-4 py-3 text-sm text-ink">
+              <ExternalOrderLink stall={activeStall} className="w-full md:w-auto md:inline-flex" />
+              <p className="mt-2.5"><strong>{activeStall.name} takes orders on {externalOrderName(activeStall)}.</strong> Here&apos;s its menu for reference.</p>
+            </div>
+          ) : activeStall.listingOnly && (
             <p className="rounded-2xl bg-[#F0F2EF] px-4 py-3 text-sm text-ink">
               <strong>{activeStall.name} isn&apos;t taking pre-orders on MealDeck yet.</strong> Here&apos;s the menu so you can decide; order at the counter for now.
               {!demoMode && <PreorderAsk stall={activeStall} className="mt-3" />}

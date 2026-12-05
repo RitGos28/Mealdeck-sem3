@@ -65,6 +65,9 @@ public class VendorController {
             // Which stalls take pre-orders is decided by MealDeck, not the stall.
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only an admin can change whether a stall takes pre-orders");
         }
+        if (request.externalOrderUrl() != null || request.externalOrderName() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only an admin can change a stall's own order link");
+        }
         return StallDto.from(menuService.updateStall(stall.getId(), request));
     }
 

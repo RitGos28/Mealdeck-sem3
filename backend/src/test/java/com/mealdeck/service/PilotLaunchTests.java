@@ -86,6 +86,52 @@ class PilotLaunchTests {
         assertThat(stall("Bistro / Kathi").isListingOnly()).isTrue();
     }
 
+    private static UpdateStallRequest link(String url, String name) {
+        return new UpdateStallRequest(null, null, null, null, null, null, url, name);
+    }
+
+    @Test
+    void aStallWithItsOwnAppGetsAnOrderLinkAndStaysMenuOnly() {
+        Stall bistro = stall("Bistro / Kathi");
+        menuService.updateStall(bistro.getId(), new UpdateStallRequest(null, null, null, null, null, true));
+
+        menuService.updateStall(bistro.getId(), link("  https://order.example.com/bistro ", "the Bistro app"));
+        assertThat(stall("Bistro / Kathi").getExternalOrderUrl()).isEqualTo("https://order.example.com/bistro");
+        assertThat(stall("Bistro / Kathi").getExternalOrderName()).isEqualTo("the Bistro app");
+
+        // Opening pre-orders while the link is there is refused: one way to order.
+        assertThatThrownBy(() -> menuService.updateStall(bistro.getId(), new UpdateStallRequest(null, null, null, null, null, false)))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(409));
+
+        // A blank link removes it, and its name with it.
+        menuService.updateStall(bistro.getId(), link("", null));
+        assertThat(stall("Bistro / Kathi").getExternalOrderUrl()).isNull();
+        assertThat(stall("Bistro / Kathi").getExternalOrderName()).isNull();
+    }
+
+    @Test
+    void anOrderLinkMustBeAPlainHttpsAddress() {
+        Long id = stall("Bistro / Kathi").getId();
+        menuService.updateStall(id, new UpdateStallRequest(null, null, null, null, null, true));
+        for (String bad : List.of("javascript:alert(1)", "http://order.example.com", "order.example.com", "https://", "https://x.com/" + "a".repeat(500))) {
+            assertThatThrownBy(() -> menuService.updateStall(id, link(bad, null)))
+                    .as(bad)
+                    .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
+        }
+        assertThatThrownBy(() -> menuService.updateStall(id, link("https://order.example.com", "x".repeat(61))))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode().value()).isEqualTo(400));
+        assertThat(stall("Bistro / Kathi").getExternalOrderUrl()).isNull();
+    }
+
+    @Test
+    void onlyAnAdminSetsAStallsOrderLink() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
+        mvc.perform(patch("/api/vendor/stall").with(user("bistro@mealdeck.in").roles("VENDOR"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"externalOrderUrl\":\"https://order.example.com\"}"))
+                .andExpect(status().isConflict());
+        assertThat(stall("Bistro / Kathi").getExternalOrderUrl()).isNull();
+    }
+
     @Test
     void pitchNumbersLeaveOutTestAccounts() {
         Stall bistro = stall("Bistro / Kathi");

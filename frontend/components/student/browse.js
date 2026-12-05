@@ -12,6 +12,7 @@ export function stallTint(stall) {
 // so sample stalls always count as open.
 export function stallStatus(stall, demoMode) {
   // Pilot launch: menu shown, pre-orders not open at this stall (yet).
+  if (stall.externalOrderUrl) return { label: "Own app", live: false, listing: true, external: true };
   if (stall.listingOnly) return { label: "Menu only", live: false, listing: true };
   if (stall.closedToday) return { label: "Closed today", live: false };
   if (stall.ordersPaused) return { label: "Paused", live: false, paused: true };
