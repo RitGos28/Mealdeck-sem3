@@ -6,7 +6,7 @@ import FeedbackLink from "../../components/FeedbackLink";
 import StudentShell from "../../components/student/StudentShell";
 import { FINAL_STATUSES, StatusBadge } from "../../lib/orderStatus";
 
-export const metadata = { title: "Your orders · MealDeck" };
+export const metadata = { title: "Your orders", robots: { index: false } };
 
 const BACKEND_URL = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8080";
 
