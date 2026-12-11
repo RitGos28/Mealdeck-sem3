@@ -8,7 +8,7 @@ import { bagCount, dishFor } from "../../../lib/menuDishes";
 import { initials } from "../OrderAgain";
 import { BackLink } from "../BrowseViews";
 import { dealable, stallStatus, stallTint } from "../browse";
-import { DEFAULT_FILTERS, HAND_SIZE, dealHand, dealPool, filterSummary } from "./dealPool";
+import { DEFAULT_FILTERS, HAND_SIZE, dealHand, dealPool, filterSummary, mayBeClosed } from "./dealPool";
 
 // "Deal me a dish": an optional minigame for when you can't decide. Ten
 // dish cards, one at a time; keep or skip each, then order from your hand.
@@ -72,6 +72,11 @@ export function useDeal(stalls, demoMode, vegDefault = false, learning = false) 
   const hand = saved.hand.map((id) => lookup.get(id)).filter(Boolean);
   const kept = saved.kept.map((id) => lookup.get(id)).filter(Boolean);
   const pool = useMemo(() => dealPool(stalls, filters, demoMode), [stalls, filters, demoMode]);
+  // What turning on "closed stalls" would add, to say why the pool is empty.
+  const closedOnly = useMemo(
+    () => (filters.includeClosed ? 0 : dealPool(stalls, { ...filters, includeClosed: true }, demoMode).length - pool.length),
+    [stalls, filters, demoMode, pool.length],
+  );
 
   function update(next) {
     setSaved(next);
@@ -143,12 +148,12 @@ export function useDeal(stalls, demoMode, vegDefault = false, learning = false) 
   }
 
   return {
-    filters, changeFilters, pool, hand, kept,
+    filters, changeFilters, pool, closedOnly, hand, kept,
     phase: saved.phase, index: saved.index,
     canUndo: saved.index > (saved.sent ?? 0),
     current: hand[saved.index] ?? null,
     upcoming: hand.slice(saved.index + 1, saved.index + 3),
-    start, decide, undo, dealing, model, learning,
+    start, decide, undo, dealing, model, learning, demoMode,
     showHand: () => update(teach({ ...saved, phase: "hand" })),
     resume: () => update({ ...saved, phase: saved.index < hand.length ? "dealing" : "hand" }),
     reset: () => update({ phase: "setup", hand: [], index: 0, kept: [], history: [] }),
@@ -233,7 +238,7 @@ function DishCard({ entry, demoMode, onDecide }) {
       <div className="shrink-0 px-6 pt-4 pb-12 text-center">
         <p className="truncate text-xs font-semibold tracking-[.05em] text-mint-ink uppercase">{stall.name}{item.category ? ` · ${item.category}` : ""}</p>
         <h2 className="mt-2 line-clamp-2 font-serif text-[28px] leading-[1.1]">{item.name}</h2>
-        <p className="mt-2 text-[13px] text-muted">{status.listing ? "Menu only · order at the counter" : status.label}</p>
+        <p className="mt-2 text-[13px] text-muted">{mayBeClosed(stall, demoMode) ? "May be closed right now" : status.listing ? "Menu only · order at the counter" : status.label}</p>
       </div>
       {hint !== 0 && (
         <span aria-hidden="true" className={`absolute top-6 rounded-lg border-2 px-2 py-0.5 text-sm font-bold tracking-[.08em] uppercase ${hint > 0 ? "left-1/2 -translate-x-1/2 border-deck text-deck" : "left-1/2 -translate-x-1/2 border-danger text-danger"}`}>
@@ -270,20 +275,27 @@ function Toggle({ pressed, onClick, children }) {
 }
 
 function Setup({ deal }) {
-  const { filters, changeFilters, pool } = deal;
+  const { filters, changeFilters, pool, closedOnly } = deal;
+  const someClosed = filters.includeClosed && pool.some(({ stall }) => mayBeClosed(stall, deal.demoMode));
+  const poolText = pool.length > 0
+    ? `${pool.length} dishes to deal from${someClosed ? ", some at stalls that may be closed right now" : " at open stalls"}.`
+    : closedOnly > 0
+      ? "Every stall with a dish that fits is closed right now. Turn on Closed stalls to browse them anyway."
+      : "No dish fits these filters. Try fewer.";
   const set = (change) => changeFilters({ ...filters, ...change });
   return (
     <section aria-label="Deal settings" className="space-y-4">
       <div className="flex flex-wrap gap-2">
         <Toggle pressed={filters.vegOnly} onClick={() => set({ vegOnly: !filters.vegOnly })}>Veg only</Toggle>
         <Toggle pressed={filters.under150} onClick={() => set({ under150: !filters.under150 })}>Under ₹150</Toggle>
+        <Toggle pressed={filters.includeClosed} onClick={() => set({ includeClosed: !filters.includeClosed })}>Closed stalls</Toggle>
       </div>
       <div role="group" aria-label="Deal" className="flex rounded-full bg-[#F0F3EF] p-[3px] sm:max-w-sm">
         {[["food", "Food"], ["drinks", "Drinks"], ["both", "Both"]].map(([id, label]) => (
           <button key={id} type="button" aria-pressed={filters.kind === id} onClick={() => set({ kind: id })} className={`h-10 flex-1 rounded-full text-sm ${filters.kind === id ? "bg-white font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "font-medium text-muted hover:text-ink"}`}>{label}</button>
         ))}
       </div>
-      <p className="text-sm text-muted">{pool.length === 0 ? "No open stall has a dish that fits. Try fewer filters." : `${pool.length} dishes at open stalls to deal from.`}</p>
+      <p className="text-sm text-muted">{poolText}</p>
       <button type="button" onClick={deal.start} disabled={pool.length === 0 || deal.dealing} className="h-13 w-full rounded-full bg-deck text-base font-semibold text-white hover:bg-deck-hover disabled:opacity-50 sm:max-w-sm">
         {deal.dealing ? "Shuffling…" : `Deal me ${Math.min(HAND_SIZE, pool.length) || HAND_SIZE} dishes`}
       </button>

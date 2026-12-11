@@ -1,19 +1,23 @@
 // "Deal me a dish": which dishes can be dealt, and dealing a hand of them.
-import { dealable, isDrink } from "../browse";
+import { dealable, isDrink, stallOpenNow } from "../browse";
 
 export const HAND_SIZE = 10;
 const PER_STALL = 3;
 const ADD_ON = /add-?on|\bextra\b/i;
 
-export const DEFAULT_FILTERS = { vegOnly: false, under150: false, kind: "food" };
+export const DEFAULT_FILTERS = { vegOnly: false, under150: false, kind: "food", includeClosed: false };
 
 // Every dish that could be dealt with these filters: available, at a stall
 // open right now (taking pre-orders, or menu only: order at the counter),
 // and not an add-on. Each entry is { item, stall }.
+//
+// With `includeClosed`, stalls that are closed by their hours are dealt too
+// (for browsing at night; hours aren't confirmed for every stall yet). Not
+// ones marked closed today or paused: someone said so on purpose.
 export function dealPool(stalls, filters, demoMode) {
   const pool = [];
   for (const stall of stalls) {
-    if (!dealable(stall, demoMode)) continue;
+    if (!dealable(stall, demoMode) && !(filters.includeClosed && closedByHours(stall))) continue;
     for (const item of stall.items) {
       if (!item.available || ADD_ON.test(item.name)) continue;
       if (filters.vegOnly && !item.veg) continue;
@@ -23,6 +27,16 @@ export function dealPool(stalls, filters, demoMode) {
     }
   }
   return pool;
+}
+
+// Closed only because of the time of day, not by a person's choice.
+export function closedByHours(stall) {
+  return !stall.closedToday && !stall.ordersPaused && !stall.open;
+}
+
+// Whether a dealt dish's stall might be closed right now.
+export function mayBeClosed(stall, demoMode) {
+  return !stallOpenNow(stall, demoMode);
 }
 
 // How much the model's score counts. Every dish keeps a floor weight, so a
@@ -73,5 +87,6 @@ export function filterSummary(filters) {
   if (filters.vegOnly) parts.push("Veg");
   if (filters.under150) parts.push("under ₹150");
   parts.push(filters.kind === "both" ? "food & drinks" : filters.kind);
+  if (filters.includeClosed) parts.push("incl. closed stalls");
   return parts.join(" · ");
 }
