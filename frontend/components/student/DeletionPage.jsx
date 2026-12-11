@@ -52,13 +52,14 @@ export default function DeletionPage() {
           <section>
             <h2 className="mb-3 font-serif text-2xl">What&apos;s kept, and for how long</h2>
             <p>The orders you placed stay on the stalls&apos; records, so their sales and stock still add up: the items, prices, pickup time and order number. They&apos;re <strong>anonymised</strong> when your account is deleted. Your name and contact details are removed from them, and they&apos;re no longer linked to you.</p>
-            <p className="mt-3">Two things stay a little longer, so deleting an account can&apos;t be used to dodge the limit on uncollected pre-orders:</p>
+            <p className="mt-3">Three things stay a little longer, so deleting an account can&apos;t be used to dodge the limit on uncollected pre-orders or a stall&apos;s block:</p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>Orders from the last <strong>30 days</strong> keep a scrambled, one-way code made from your email. It isn&apos;t your email and can&apos;t be turned back into it; it can only tell us the same email signed up again. It&apos;s wiped once each order is 30 days old.</li>
               <li>If an admin flagged your email for abuse (pranks, repeated no-shows), the flag stays until it expires or is removed: the same kind of code, plus a partly hidden address like <span className="whitespace-nowrap">ri•••@bennett.edu.in</span>.</li>
+              <li>If a stall blocked you from pre-ordering there, the block stays until it ends (at most <strong>30 days</strong>) or the stall lifts it: the same kind of code, with the stall and the end date. You can still buy at that stall&apos;s counter.</li>
             </ul>
             <p className="mt-3">Mess menus you added on the Mess today page stay for other students, shown as added by &ldquo;a student&rdquo;, and are no longer linked to your account.</p>
-            <p className="mt-3">A third thing stays for a different reason: our <strong>activity log</strong>. It keeps your account number (not your name or email) next to things like signing up, pre-ordering, reporting an item out of stock, and asking to delete. Those lines stay for up to <strong>a year</strong>, or until an admin clears the log, even after your account is deleted; the last one says it was permanently deleted. They don&apos;t name you, but they do show what that account number did.</p>
+            <p className="mt-3">One more thing stays for a different reason: our <strong>activity log</strong>. It keeps your account number (not your name or email) next to things like signing up, pre-ordering, reporting an item out of stock, and asking to delete. Those lines stay for up to <strong>a year</strong>, or until an admin clears the log, even after your account is deleted; the last one says it was permanently deleted. They don&apos;t name you, but they do show what that account number did.</p>
             <p className="mt-3">Nothing else is kept.</p>
           </section>
 
