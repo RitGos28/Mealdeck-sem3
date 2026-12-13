@@ -205,11 +205,14 @@ function SidePanel({ greetingText, stalls, menuStalls, demoMode, openCount, orde
         <p className="mt-0.5 text-muted">{openLine(openCount, ordersOpen)}</p>
       </div>
       <SearchField value={search} onChange={onSearch} placeholder={searchPlaceholder} />
-      <div>
-        <p className="mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Pickup time</p>
-        <PickupChips stalls={stalls} variant="panel" />
-        <p className="mt-2 text-xs text-muted">We pre-select this time at checkout.</p>
-      </div>
+      {/* Only while some stall takes pre-orders: with menus only there's no checkout to pre-select for. */}
+      {ordersOpen && (
+        <div>
+          <p className="mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Pickup time</p>
+          <PickupChips stalls={stalls} variant="panel" />
+          <p className="mt-2 text-xs text-muted">We pre-select this time at checkout.</p>
+        </div>
+      )}
       <ChoiceList label="Show" options={KINDS} value={kind} onChange={onKind} />
       <ChoiceList label="Diet" options={DIETS} value={diet} onChange={onDiet} />
       <ChoiceList label="Sort by" options={SORTS} value={sort} onChange={onSort} />
@@ -538,7 +541,7 @@ export default function MenuExperience({ stalls, demoMode }) {
         </div>
         <div className="mt-3.5 md:mt-0 md:w-80"><SearchField value={search} onChange={setSearch} onBand placeholder={searchPlaceholder} /></div>
       </div>
-      <PickupChips stalls={stalls} />
+      {ordersOpen && <PickupChips stalls={stalls} />}
     </>
   );
 
@@ -690,6 +693,7 @@ export default function MenuExperience({ stalls, demoMode }) {
       bandAside={isDesktop || view === "deal" || (view === "home" && !query) ? null : <VegToggle vegOnly={vegOnly} onChange={(veg) => changeDiet(veg ? "veg" : "all")} />}
       band={isDesktop ? null : band}
       bag={ordersOpen ? { count: itemCount, total, onOpen: openBag } : undefined}
+      ordersOpen={ordersOpen}
       focus={view === "deal" && deal.phase === "dealing"}
     >
       {(user, deletion) => (
