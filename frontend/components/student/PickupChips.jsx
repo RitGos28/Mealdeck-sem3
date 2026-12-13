@@ -51,21 +51,26 @@ function campusMinutesNow() {
   return get("hour") * 60 + get("minute");
 }
 
-// Quarter-hour times still ahead today, from the earliest opening to the
-// last slot that ends by the latest closing among stalls taking orders.
-// Mirrors SlotService: a slot must start after now and end by closing.
-function pickupTimes(stalls, now) {
-  const taking = stalls.filter((stall) => !stall.closedToday && !stall.ordersPaused && !stall.listingOnly);
-  if (taking.length === 0) return [];
-  const open = Math.min(...taking.map((stall) => (stall.openTime ? toMinutes(stall.openTime) : DEFAULT_OPEN)));
-  const close = Math.max(...taking.map((stall) => (stall.closeTime ? toMinutes(stall.closeTime) : DEFAULT_CLOSE)));
-  const firstAfterNow = (Math.floor(now / SLOT_MINUTES) + 1) * SLOT_MINUTES;
-  const firstAfterOpen = Math.ceil(open / SLOT_MINUTES) * SLOT_MINUTES;
+// Quarter-hour times still ahead today at which at least one stall taking
+// orders has a slot. Mirrors SlotService: a slot must start after now and
+// end by closing, and a stall closing after midnight (close before open)
+// has today's slots on both sides of midnight.
+function stallSlots(stall) {
+  const open = stall.openTime ? toMinutes(stall.openTime) : DEFAULT_OPEN;
+  const close = stall.closeTime ? toMinutes(stall.closeTime) : DEFAULT_CLOSE;
+  const first = Math.ceil(open / SLOT_MINUTES) * SLOT_MINUTES;
+  const ranges = close < open ? [[0, close], [first, 24 * 60]] : [[first, close]];
   const times = [];
-  for (let minute = Math.max(firstAfterNow, firstAfterOpen); minute + SLOT_MINUTES <= close; minute += SLOT_MINUTES) {
-    times.push(minute);
+  for (const [from, until] of ranges) {
+    for (let minute = from; minute + SLOT_MINUTES <= until; minute += SLOT_MINUTES) times.push(minute);
   }
   return times;
+}
+
+function pickupTimes(stalls, now) {
+  const taking = stalls.filter((stall) => !stall.closedToday && !stall.ordersPaused && !stall.listingOnly);
+  const times = new Set(taking.flatMap(stallSlots));
+  return [...times].filter((minute) => minute > now).sort((a, b) => a - b);
 }
 
 // `variant`: "band" (one scrolling row on the green band) or "panel"
