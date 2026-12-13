@@ -72,6 +72,7 @@ services:
         BACKEND_INTERNAL_URL: http://backend:8080
     image: mealdeck-frontend
     restart: unless-stopped
+    init: true  # reap defunct healthcheck wget processes (Next.js runs as PID 1)
     logging: *logging
     environment:
       # Read at request time by the server component that loads the menu.
