@@ -2,7 +2,7 @@ import Link from "next/link";
 import Header from "../../components/layout/Header";
 import NotOfficial from "../../components/layout/NotOfficial";
 
-export const metadata = { title: "Privacy · MealDeck" };
+export const metadata = { title: "Privacy" };
 
 const CONTACT = "ritwik@mealdeck.in";
 

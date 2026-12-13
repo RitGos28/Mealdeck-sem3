@@ -1,7 +1,7 @@
 import DeletionPage from "../../../components/student/DeletionPage";
 
 export const metadata = {
-  title: "Delete your account · MealDeck",
+  title: "Delete your account",
   description: "How to delete your MealDeck account, what is deleted and what is kept.",
 };
 
