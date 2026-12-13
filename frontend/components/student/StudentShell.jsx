@@ -4,6 +4,7 @@ import Link from "next/link";
 import ArrowGroup from "../ArrowGroup";
 import { useCurrentUser } from "../../lib/useCurrentUser";
 import { useAccountDeletion } from "../../lib/useAccountDeletion";
+import { useOrdersOpen } from "../../lib/useOrdersOpen";
 import { DeletionWarnings } from "./AccountDeletion";
 
 const TABS = [
@@ -33,11 +34,17 @@ function tabHref(tab, user) {
 // deletion status), so pages don't fetch /api/auth/me a second time; `band`
 // may be too, to greet the student by name. `focus` hides the bottom tabs and floating
 // bag on phones, for full-screen moments like dealing cards.
-export default function StudentShell({ active, band, bandAside, bag, wide = false, focus = false, children }) {
+// `ordersOpen`: whether any stall takes pre-orders. Pages that already have
+// the stall list pass it; the rest leave it out and the shell asks once.
+// While every stall is "menu only", My orders is hidden (it would be empty).
+export default function StudentShell({ active, band, bandAside, bag, wide = false, focus = false, ordersOpen: knownOrdersOpen, children }) {
   const container = wide ? "max-w-6xl lg:max-w-[1400px]" : "max-w-6xl";
   const [user] = useCurrentUser();
   const deletion = useAccountDeletion(user);
   const showBag = bag && bag.count > 0 && !focus;
+  const ordersOpen = useOrdersOpen(knownOrdersOpen);
+  // Hidden while loading too, so a menus-only site never flashes the tab.
+  const tabs = ordersOpen || active === "orders" ? TABS : TABS.filter((tab) => tab.id !== "orders");
 
   return (
     <div className="student-shell flex min-h-screen flex-col bg-deck">
@@ -49,7 +56,7 @@ export default function StudentShell({ active, band, bandAside, bag, wide = fals
             <div className="flex items-center gap-2">
               {bandAside}
               <ArrowGroup as="nav" itemSelector="a" aria-label="Main" className="hidden items-center gap-1 lg:flex">
-                {TABS.map((tab) => (
+                {tabs.map((tab) => (
                   <Link key={tab.id} href={tabHref(tab, user)} aria-current={active === tab.id ? "page" : undefined} className={`rounded-full px-3.5 py-2 text-[13px] font-semibold ${active === tab.id ? "bg-white/15 text-white" : "text-on-deck hover:bg-white/10 hover:text-white"}`}>{tab.label}</Link>
                 ))}
               </ArrowGroup>
@@ -82,8 +89,8 @@ export default function StudentShell({ active, band, bandAside, bag, wide = fals
         </button>
       )}
 
-      <nav aria-label="Main" className={`fixed inset-x-0 bottom-0 z-20 grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden ${focus ? "hidden" : "grid"}`}>
-        {TABS.map((tab) => (
+      <nav aria-label="Main" className={`fixed inset-x-0 bottom-0 z-20 ${tabs.length === 4 ? "grid-cols-4" : "grid-cols-3"} border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden ${focus ? "hidden" : "grid"}`}>
+        {tabs.map((tab) => (
           <Link key={tab.id} href={tabHref(tab, user)} aria-current={active === tab.id ? "page" : undefined} className={`flex h-16 flex-col items-center justify-center gap-1 text-xs ${active === tab.id ? "font-semibold text-deck" : "font-medium text-muted hover:text-ink"}`}>
             <Icon>{tab.icon}</Icon>{tab.label}
           </Link>
