@@ -30,10 +30,13 @@ public class AdminAccountService {
     private final OrderRepository orderRepository;
     private final PasswordEncoder passwordEncoder;
     private final com.mealdeck.repository.PreorderRequestRepository preorderRequestRepository;
+    private final com.mealdeck.repository.StallBlockRepository stallBlockRepository;
 
     public AdminAccountService(StallRepository stallRepository, VendorRepository vendorRepository, MenuItemRepository menuItemRepository,
             ReportRepository reportRepository, OrderRepository orderRepository, PasswordEncoder passwordEncoder,
-            com.mealdeck.repository.PreorderRequestRepository preorderRequestRepository) {
+            com.mealdeck.repository.PreorderRequestRepository preorderRequestRepository,
+            com.mealdeck.repository.StallBlockRepository stallBlockRepository) {
+        this.stallBlockRepository = stallBlockRepository;
         this.preorderRequestRepository = preorderRequestRepository;
         this.stallRepository = stallRepository;
         this.vendorRepository = vendorRepository;
@@ -62,6 +65,7 @@ public class AdminAccountService {
         }
         vendorRepository.findByStallId(id).ifPresent(vendorRepository::delete);
         preorderRequestRepository.deleteByStallId(id);
+        stallBlockRepository.deleteByStallId(id);
         stallRepository.delete(stall);
     }
 

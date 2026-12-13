@@ -44,9 +44,12 @@ public class VendorController {
     private final OrderService orderService;
     private final ImageStorageService imageStorageService;
     private final com.mealdeck.service.EmailStandingService emailStanding;
+    private final com.mealdeck.service.StallBlockService stallBlocks;
 
-    public VendorController(VendorRepository vendorRepository, MenuService menuService, OrderService orderService, ImageStorageService imageStorageService, com.mealdeck.service.EmailStandingService emailStanding) {
+    public VendorController(VendorRepository vendorRepository, MenuService menuService, OrderService orderService, ImageStorageService imageStorageService, com.mealdeck.service.EmailStandingService emailStanding,
+            com.mealdeck.service.StallBlockService stallBlocks) {
         this.emailStanding = emailStanding;
+        this.stallBlocks = stallBlocks;
         this.vendorRepository = vendorRepository;
         this.menuService = menuService;
         this.orderService = orderService;
@@ -104,10 +107,39 @@ public class VendorController {
         return withNoShowCounts(orders);
     }
 
-    /** The stall sees how many pre-orders each customer recently left uncollected. */
+    /** The stall sees how many pre-orders each customer recently left
+     * uncollected, and whether it has blocked them from pre-ordering. */
     private List<OrderDto> withNoShowCounts(List<Order> orders) {
-        var counts = emailStanding.recentNoShows(orders.stream().map(Order::getCustomerEmailKey).toList());
-        return orders.stream().map(order -> OrderDto.from(order).withRecentNoShows(counts.getOrDefault(order.getCustomerEmailKey(), 0))).toList();
+        List<String> keys = orders.stream().map(Order::getCustomerEmailKey).toList();
+        var counts = emailStanding.recentNoShows(keys);
+        var blocked = orders.isEmpty() ? java.util.Set.<String>of() : stallBlocks.blockedKeys(orders.getFirst().getStall().getId(), keys);
+        return orders.stream().map(order -> OrderDto.from(order)
+                .withRecentNoShows(counts.getOrDefault(order.getCustomerEmailKey(), 0))
+                .withBlockedHere(blocked.contains(order.getCustomerEmailKey()))).toList();
+    }
+
+    /** Stop pre-orders from this order's customer at this stall for 30 days.
+     * The counter still works for them, and the stall can lift it any time. */
+    @PostMapping("/orders/{code}/block")
+    public OrderDto blockCustomer(Authentication authentication, @PathVariable String code) {
+        Order order = ownOrder(authentication, code);
+        stallBlocks.block(order);
+        return withNoShowCounts(List.of(order)).getFirst();
+    }
+
+    @DeleteMapping("/orders/{code}/block")
+    public OrderDto unblockCustomer(Authentication authentication, @PathVariable String code) {
+        Order order = ownOrder(authentication, code);
+        stallBlocks.unblock(order);
+        return withNoShowCounts(List.of(order)).getFirst();
+    }
+
+    private Order ownOrder(Authentication authentication, String code) {
+        Order order = orderService.getOrderByCode(code);
+        if (!order.getStall().getId().equals(ownStall(authentication).getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That order belongs to another stall");
+        }
+        return order;
     }
 
     @PatchMapping("/orders/{code}/status")
