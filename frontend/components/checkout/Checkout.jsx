@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, formatTime, toSlotValue } from "../../lib/api";
 import { LiveIndicator, useLiveTopic } from "../../lib/liveQueue";
 import { readPreferredPickup } from "../student/PickupChips";
 import NonVegNotice from "../cart/NonVegNotice";
 import EtaHint from "./EtaHint";
+import { useLoginToast } from "../useLoginToast";
 
 // The optional "Hostel + room" is remembered on this device, so it's
 // there next time. Blocked or unavailable storage just means no memory.
@@ -107,7 +107,7 @@ function trimSlots(slots, latestPickup) {
 // latestPickup: while the account is scheduled for deletion, no pickup can
 // be after this (the server enforces it too), so later slots aren't shown.
 export default function Checkout({ cartItems, total, user, onBack, onPlaced, latestPickup = null }) {
-  const router = useRouter();
+  const [askToLogIn, loginToast] = useLoginToast();
   const stalls = useMemo(() => groupByStall(cartItems), [cartItems]);
   const [slotsByStall, setSlotsByStall] = useState({});
   const [picked, setPicked] = useState({});
@@ -183,7 +183,8 @@ export default function Checkout({ cartItems, total, user, onBack, onPlaced, lat
     } catch (err) {
       // Session expired mid-checkout: log in again, the bag is kept.
       if (err.status === 401 || err.status === 403) {
-        router.push("/login?next=/");
+        askToLogIn();
+        setPlacing(false);
         return;
       }
       setError(err.message);
@@ -279,6 +280,7 @@ export default function Checkout({ cartItems, total, user, onBack, onPlaced, lat
           </button>
         </div>
       </form>
+      {loginToast}
     </aside>
   );
 }

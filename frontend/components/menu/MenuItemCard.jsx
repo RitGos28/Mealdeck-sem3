@@ -8,6 +8,7 @@ import Stepper from "../student/Stepper";
 import { initials } from "../student/OrderAgain";
 import { needsSheet } from "../../lib/menuDishes";
 import { SoldOutHint, VoteSummary } from "./DishVotes";
+import { useLoginToast } from "../useLoginToast";
 
 // The Indian veg / non-veg mark: dot for veg, triangle for non-veg.
 export function VegDot({ veg }) {
@@ -39,6 +40,8 @@ function Thumb({ item, dimmed }) {
 // size and option (DishDetailSheet).
 export default function MenuItemCard({ item: itemProp, dish, demoMode, quantity = 0, onAddToCart, onChangeQuantity, sub, browseOnly = false, onView }) {
   const router = useRouter();
+  const [askToLogIn, loginToast] = useLoginToast();
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [locallyUnavailable, setLocallyUnavailable] = useState(false);
   const [reportMessage, setReportMessage] = useState(null);
@@ -72,7 +75,8 @@ export default function MenuItemCard({ item: itemProp, dish, demoMode, quantity 
     } catch (err) {
       // Reporting needs a student login; anyone else gets 401/403.
       if (err.status === 401 || err.status === 403) {
-        router.push("/login?next=/");
+        setNeedsLogin(true);
+        askToLogIn();
         return;
       }
       setReportMessage(err.message);
@@ -112,6 +116,9 @@ export default function MenuItemCard({ item: itemProp, dish, demoMode, quantity 
           <p className="mt-0.5 text-sm text-muted">Sold out today</p>
         )}
         {reportMessage && <p className="mt-0.5 text-xs text-muted" role="status">{reportMessage}</p>}
+        {/* Only once it's needed: a menu has a hundred of these cards. Its clicks
+            mustn't reach the row, which would open the dish. */}
+        {needsLogin && <div onClick={(event) => event.stopPropagation()}>{loginToast}</div>}
       </div>
       {available && !browseOnly && (
         // On wide-screen cards it sits on the photo's bottom corner.

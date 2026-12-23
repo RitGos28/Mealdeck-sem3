@@ -9,7 +9,8 @@ const SHOW_MS = 8000;
 // `shown` is 0 while closed; count it up to show the toast (or to restart its
 // timer). It closes itself after a few seconds, but not while it's hovered,
 // focused or touched. Rendered in place rather than in a portal, so inside a
-// BagSheet it stays within the sheet's focus trap.
+// BagSheet it stays within the sheet's focus trap. Only one shows at a time:
+// a new one closes any other. `onClose` must be stable (useCallback).
 export default function Toast({ shown, message, actionLabel, actionHref, onClose }) {
   const [held, setHeld] = useState(false);
 
@@ -18,6 +19,13 @@ export default function Toast({ shown, message, actionLabel, actionHref, onClose
     const timer = setTimeout(onClose, SHOW_MS);
     return () => clearTimeout(timer);
   }, [shown, held, onClose]);
+
+  useEffect(() => {
+    if (!shown) return undefined;
+    window.dispatchEvent(new Event("mealdeck:toast"));
+    window.addEventListener("mealdeck:toast", onClose);
+    return () => window.removeEventListener("mealdeck:toast", onClose);
+  }, [shown, onClose]);
 
   function dismiss() {
     setHeld(false);
