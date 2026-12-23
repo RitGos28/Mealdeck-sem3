@@ -1,12 +1,8 @@
 import AuthCard from "../../components/auth/AuthCard";
 import StudentAuth from "../../components/auth/StudentAuth";
+import { safeNext } from "../../lib/safeNext";
 
 export const metadata = { title: "Log in", robots: { index: false } };
-
-// Only same-site paths, so ?next= can't bounce someone to another site.
-function safeNext(value) {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "/";
-}
 
 export default async function LoginPage({ searchParams }) {
   const { next, mode } = await searchParams;

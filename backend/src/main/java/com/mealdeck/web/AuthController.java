@@ -85,6 +85,7 @@ public class AuthController {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
         SecurityContextHolder.setContext(context);
+        startFreshSession(httpRequest);
         securityContextRepository.saveContext(context, httpRequest, httpResponse);
         return me();
     }
@@ -120,6 +121,13 @@ public class AuthController {
     public MeResponse resetStudentPassword(@RequestBody PasswordResetRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         Student student = studentService.resetPassword(request);
         return login(new LoginRequest(student.getEmail(), request.password()), "ROLE_STUDENT", httpRequest, httpResponse);
+    }
+
+    /** Every login gets a new session id, so an id planted in someone's
+     * browser before they log in is worth nothing afterwards. */
+    private static void startFreshSession(HttpServletRequest request) {
+        HttpSession old = request.getSession(false);
+        if (old != null) old.invalidate();
     }
 
     @PostMapping("/student/login")
@@ -175,6 +183,7 @@ public class AuthController {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authenticated);
         SecurityContextHolder.setContext(context);
+        startFreshSession(httpRequest);
         securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
         return me();

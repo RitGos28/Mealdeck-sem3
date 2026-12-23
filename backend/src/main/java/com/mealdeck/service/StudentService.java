@@ -2,6 +2,7 @@ package com.mealdeck.service;
 
 import com.mealdeck.model.EmailCode.Purpose;
 import com.mealdeck.model.Student;
+import com.mealdeck.security.LoginSessions;
 import com.mealdeck.repository.OrderRepository;
 import com.mealdeck.repository.StudentRepository;
 import com.mealdeck.repository.ReportRepository;
@@ -34,12 +35,14 @@ public class StudentService {
     private final com.mealdeck.repository.SurveyResponseRepository surveyResponseRepository;
     private final com.mealdeck.repository.DishVoteRepository dishVoteRepository;
     private final DealLearningService dealLearning;
+    private final LoginSessions loginSessions;
 
     public StudentService(StudentRepository studentRepository, PasswordEncoder passwordEncoder, ReportRepository reportRepository, SignupCodeService signupCodeService, OrderRepository orderRepository, EmailStandingService emailStanding, ActivityLogService activityLog,
             com.mealdeck.repository.MessFlagRepository messFlagRepository, com.mealdeck.repository.MessMealRepository messMealRepository,
             com.mealdeck.repository.PreorderRequestRepository preorderRequestRepository,
             com.mealdeck.repository.SurveyResponseRepository surveyResponseRepository,
-            com.mealdeck.repository.DishVoteRepository dishVoteRepository, DealLearningService dealLearning) {
+            com.mealdeck.repository.DishVoteRepository dishVoteRepository, DealLearningService dealLearning, LoginSessions loginSessions) {
+        this.loginSessions = loginSessions;
         this.surveyResponseRepository = surveyResponseRepository;
         this.dishVoteRepository = dishVoteRepository;
         this.dealLearning = dealLearning;
@@ -105,6 +108,7 @@ public class StudentService {
         Student student = studentRepository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "That code has expired. Ask for a new one"));
         student.setPasswordHash(passwordEncoder.encode(request.password()));
+        loginSessions.endAll(student.getEmail());
         return studentRepository.save(student);
     }
 
@@ -133,8 +137,12 @@ public class StudentService {
     @Transactional
     public Student updateByAdmin(Long id, UpdateStudentRequest request) {
         Student student = get(id);
+        boolean newPassword = request.password() != null && !request.password().isBlank();
+        boolean newEmail = request.email() != null && !request.email().trim().equalsIgnoreCase(student.getEmail());
+        // Sessions are filed under the email, so end them before it changes.
+        if (newPassword || newEmail) loginSessions.endAll(student.getEmail());
         if (request.email() != null) { validateEmail(request.email(), id); student.setEmail(request.email().trim().toLowerCase()); }
-        if (request.password() != null && !request.password().isBlank()) { validatePassword(request.password()); student.setPasswordHash(passwordEncoder.encode(request.password())); }
+        if (newPassword) { validatePassword(request.password()); student.setPasswordHash(passwordEncoder.encode(request.password())); }
         if (request.name() != null) { requireName(request.name()); student.setName(request.name().trim()); }
         if (request.phone() != null) student.setPhone(blankToNull(request.phone()));
         return studentRepository.save(student);
@@ -162,6 +170,7 @@ public class StudentService {
         dealLearning.forget(id);
         orderRepository.detachStudent(id);
         studentRepository.delete(student);
+        loginSessions.endAll(student.getEmail());
         activityLog.accountDeleted(id, how);
     }
 
