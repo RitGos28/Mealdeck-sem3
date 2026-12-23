@@ -30,7 +30,11 @@ public class SignupCodeService {
 
     public static final Duration CODE_TTL = Duration.ofMinutes(5);
     static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
-    static final int MAX_SENDS_PER_DAY = 5;
+    /** Per inbox, whoever asks. AuthController allows each visitor far fewer,
+     * so it takes many visitors to use these up. Admin inboxes get more:
+     * codes are the only way in. */
+    static final int MAX_SENDS_PER_DAY = 20;
+    static final int MAX_ADMIN_SENDS_PER_DAY = 60;
     static final int MAX_WRONG_GUESSES = 5;
 
     private static final Logger log = LoggerFactory.getLogger(SignupCodeService.class);
@@ -86,7 +90,7 @@ public class SignupCodeService {
         Instant now = Instant.now(clock);
         LocalDate today = LocalDate.now(clock);
         EmailCode row = emailCodeRepository.findByEmail(email).orElseGet(() -> new EmailCode(email));
-        requireAllowedToSend(row, now, today);
+        requireAllowedToSend(row, now, today, MAX_ADMIN_SENDS_PER_DAY);
         com.mealdeck.model.Admin admin = adminRepository.findByEmail(email).orElse(null);
         if (admin == null || admin.getRealEmail() == null || admin.getRealEmail().isBlank()) {
             row.issue(Purpose.ADMIN_LOGIN, null, null, now, today);
@@ -110,12 +114,12 @@ public class SignupCodeService {
         consume(normalize(rawEmail), code, Purpose.ADMIN_LOGIN);
     }
 
-    private void requireAllowedToSend(EmailCode row, Instant now, LocalDate today) {
+    private void requireAllowedToSend(EmailCode row, Instant now, LocalDate today, int maxPerDay) {
         if (row.getLastSentAt() != null && row.getLastSentAt().plus(RESEND_COOLDOWN).isAfter(now)) {
             long wait = Duration.between(now, row.getLastSentAt().plus(RESEND_COOLDOWN)).toSeconds() + 1;
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Wait " + wait + " seconds before asking for another code");
         }
-        if (today.equals(row.getSendDay()) && row.getSendsToday() >= MAX_SENDS_PER_DAY) {
+        if (today.equals(row.getSendDay()) && row.getSendsToday() >= maxPerDay) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many codes today. Try again tomorrow");
         }
     }
@@ -129,14 +133,7 @@ public class SignupCodeService {
         Instant now = Instant.now(clock);
         LocalDate today = LocalDate.now(clock);
         EmailCode row = emailCodeRepository.findByEmail(email).orElseGet(() -> new EmailCode(email));
-
-        if (row.getLastSentAt() != null && row.getLastSentAt().plus(RESEND_COOLDOWN).isAfter(now)) {
-            long wait = Duration.between(now, row.getLastSentAt().plus(RESEND_COOLDOWN)).toSeconds() + 1;
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Wait " + wait + " seconds before asking for another code");
-        }
-        if (today.equals(row.getSendDay()) && row.getSendsToday() >= MAX_SENDS_PER_DAY) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many codes today. Try again tomorrow");
-        }
+        requireAllowedToSend(row, now, today, MAX_SENDS_PER_DAY);
 
         boolean hasAccount = studentRepository.findByEmail(email).isPresent();
         if (hasAccount != (purpose == Purpose.PASSWORD_RESET)) {
