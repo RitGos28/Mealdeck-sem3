@@ -179,4 +179,13 @@ class EndpointTests {
         send(put("/api/account/deal-learning"), STUDENT, "{\"on\":false}").andExpect(status().isOk());
         send(put("/api/account/diet"), VENDOR, "{\"vegOnly\":true}").andExpect(status().isForbidden());
     }
+
+    @Test
+    void estimatesAndMessGuessesArePublic() throws Exception {
+        String eta = "/api/stalls/" + bistro().getId() + "/eta";
+        mvc.perform(get("/api/stalls/waits")).andExpect(status().isOk());
+        mvc.perform(get("/api/mess/predicted")).andExpect(status().isOk());
+        mvc.perform(post(eta).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isNoContent());
+        mvc.perform(post(eta).contentType(MediaType.APPLICATION_JSON).content("{\"items\":[null],\"pickupTime\":\"soon\"}")).andExpect(status().isBadRequest());
+    }
 }

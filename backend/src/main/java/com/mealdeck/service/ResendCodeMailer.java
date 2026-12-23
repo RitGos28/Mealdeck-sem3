@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -28,15 +29,21 @@ public class ResendCodeMailer implements CodeMailer {
     private final String from;
     private final RestClient resend;
 
+    @Autowired
     public ResendCodeMailer(
             @Value("${mealdeck.mail.resend-api-key:}") String apiKey,
             @Value("${mealdeck.mail.from}") String from) {
+        this(apiKey, from, "https://api.resend.com");
+    }
+
+    /** Tests point this at a server of their own. */
+    ResendCodeMailer(String apiKey, String from, String baseUrl) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.from = from;
         SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
         requests.setConnectTimeout(Duration.ofSeconds(5));
         requests.setReadTimeout(Duration.ofSeconds(10));
-        this.resend = RestClient.builder().baseUrl("https://api.resend.com").requestFactory(requests).build();
+        this.resend = RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build();
         if (!isConfigured()) {
             log.warn("RESEND_API_KEY is not set: codes will be logged, not emailed");
         }
