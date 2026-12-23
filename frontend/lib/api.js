@@ -31,9 +31,11 @@ export function formatTime(value) {
   return `${((hours + 11) % 12) + 1}:${String(minutes).padStart(2, "0")} ${suffix}`;
 }
 
-// Instants (e.g. noShowAt) shown as campus wall-clock time.
+// Instants (e.g. noShowAt) shown as campus wall-clock time. Some engines put
+// a narrow space before AM/PM; make it a normal one, so the server's text and
+// the browser's always match.
 export function formatInstant(value) {
-  return new Date(value).toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+  return new Date(value).toLocaleTimeString("en-US", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).replace(/\u202f/g, " ");
 }
 
 export function toSlotValue(value) {

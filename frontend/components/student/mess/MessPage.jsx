@@ -109,8 +109,10 @@ function MealRow({ meal, prediction, weekday, onAdd, onFlag }) {
 
 // /mess: what the campus mess is serving today, written by students.
 // Anyone can read it; adding or correcting a menu needs a student login.
-export default function MessPage() {
-  const [data, setData] = useState(null);
+// initialData: today's menu as a logged-out visitor sees it, from the server.
+// It's fetched again here, which adds "You added this" and the like.
+export default function MessPage({ initialData = null }) {
+  const [data, setData] = useState(initialData);
   const [error, setError] = useState(false);
   const [form, setForm] = useState(null); // { meal, flag, initialText }
   const [predicted, setPredicted] = useState([]);
@@ -136,7 +138,7 @@ export default function MessPage() {
     <div className="mt-2">
       <Back />
       <h1 className="font-serif text-3xl leading-tight">Mess today</h1>
-      <p className="mt-1 text-sm text-on-deck">{day ? `${day} · ` : ""}menu added by students</p>
+      <p className="mt-1 text-sm text-on-deck" suppressHydrationWarning>{day ? `${day} · ` : ""}menu added by students</p>
     </div>
   );
 
