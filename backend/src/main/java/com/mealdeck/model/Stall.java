@@ -9,6 +9,7 @@ import jakarta.persistence.OneToMany;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 public class Stall {
@@ -23,6 +24,7 @@ public class Stall {
     private String name;
 
     @OneToMany(mappedBy = "stall")
+    @SQLRestriction("(archived is null or archived = false)")
     private List<MenuItem> menuItems = new ArrayList<>();
 
     private LocalTime openTime;

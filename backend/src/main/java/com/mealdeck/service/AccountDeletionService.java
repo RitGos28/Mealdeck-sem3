@@ -29,7 +29,9 @@ import org.springframework.web.server.ResponseStatusException;
  * grace period, except that pickups can't fall after the deletion time and,
  * in the final hour, no new orders can be placed at all. A deletion can't
  * be asked for while an order is still being prepared, and one that comes
- * due while an order is somehow still live waits for it to finish.
+ * due while an order is somehow still live waits for it to finish. Only
+ * today's orders count: nothing closes one the stall never touched, and it
+ * mustn't keep the account from ever being deleted.
  *
  * The final delete is StudentService.deleteByAdmin: the login, details and
  * reports go; past orders stay, anonymised, for the stalls' records.
@@ -102,7 +104,7 @@ public class AccountDeletionService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "That password isn't right");
         }
         if (student.getDeletionRequestedAt() != null) return status(student);
-        if (orderRepository.existsByStudentIdAndStatusIn(studentId, LIVE)) {
+        if (orderRepository.existsByStudentIdAndPickupDateAndStatusIn(studentId, today(), LIVE)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "You have an order in progress. Pick it up (or have the stall cancel it), then delete your account.");
         }
@@ -158,13 +160,17 @@ public class AccountDeletionService {
                 log.info("Protected account {}: deletion request cleared instead of deleting", student.getId());
                 continue;
             }
-            if (orderRepository.existsByStudentIdAndStatusIn(student.getId(), LIVE)) {
+            if (orderRepository.existsByStudentIdAndPickupDateAndStatusIn(student.getId(), today(), LIVE)) {
                 log.info("Account deletion for student {} waits for a live order", student.getId());
                 continue;
             }
             studentService.delete(student.getId(), "the " + grace.toHours() + " h grace period ended");
             log.info("Account deleted for student {} after the grace period", student.getId());
         }
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(CAMPUS));
     }
 
     private Instant deleteAt(Student student) {

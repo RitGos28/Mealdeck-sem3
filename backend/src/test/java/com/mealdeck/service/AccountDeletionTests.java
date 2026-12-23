@@ -60,6 +60,9 @@ class AccountDeletionTests {
     OrderRepository orderRepository;
 
     @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Autowired
     com.mealdeck.RecordingCodeMailer mailer;
 
     private Student newStudent() {
@@ -105,6 +108,19 @@ class AccountDeletionTests {
         orderAt(student, LocalTime.NOON);
 
         assertRejected(() -> accountDeletion.request(student.getId(), PASSWORD), HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void anEarlierOrderTheStallNeverTouchedDoesntBlockDeletion() {
+        Student student = newStudent();
+        Order order = orderAt(student, LocalTime.NOON);
+        jdbc.update("update orders set pickup_date = ? where id = ?", java.sql.Date.valueOf("2026-07-30"), order.getId());
+
+        accountDeletion.request(student.getId(), PASSWORD);
+        askedAgo(studentRepository.findById(student.getId()).orElseThrow(), Duration.ofHours(24));
+        accountDeletion.deleteDueAccounts();
+
+        assertThat(studentRepository.findById(student.getId())).isEmpty();
     }
 
     @Test
