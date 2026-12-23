@@ -197,11 +197,14 @@ function openLine(openCount, ordersOpen) {
   return `${open} · ${ordersOpen ? "pick up between classes" : "menus only for now"}`;
 }
 
-function SidePanel({ greetingText, stalls, menuStalls, demoMode, openCount, ordersOpen, search, onSearch, searchPlaceholder, diet, onDiet, kind, onKind, sort, onSort, activeStallId, onOpenStall }) {
+// greetingIsTitle: a stall or craving page has its own <h1>, so there the
+// greeting is plain text.
+function SidePanel({ greetingIsTitle, greetingText, stalls, menuStalls, demoMode, openCount, ordersOpen, search, onSearch, searchPlaceholder, diet, onDiet, kind, onKind, sort, onSort, activeStallId, onOpenStall }) {
+  const Greeting = greetingIsTitle ? "h1" : "p";
   return (
     <aside aria-label="Filters" className="sticky top-5 max-h-[calc(100vh-2.5rem)] space-y-5 overflow-y-auto rounded-2xl bg-[#F4F6F3] p-4 text-[13px]">
       <div>
-        <h1 className="font-serif text-[22px] leading-tight" suppressHydrationWarning>{greetingText}</h1>
+        <Greeting className="font-serif text-[22px] leading-tight" suppressHydrationWarning>{greetingText}</Greeting>
         <p className="mt-0.5 text-muted">{openLine(openCount, ordersOpen)}</p>
       </div>
       <SearchField value={search} onChange={onSearch} placeholder={searchPlaceholder} />
@@ -701,7 +704,7 @@ export default function MenuExperience({ stalls, demoMode }) {
           <div className={`mx-auto max-w-3xl lg:grid lg:max-w-none lg:gap-7 xl:gap-8 ${ordersOpen ? "lg:grid-cols-[220px_minmax(0,1fr)_280px] xl:grid-cols-[230px_minmax(0,1fr)_300px]" : "lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)]"}`}>
             {isDesktop && (
               <div className="hidden lg:block">
-                <SidePanel greetingText={greetingFor(user)} stalls={stalls} menuStalls={menuStalls} demoMode={demoMode} openCount={openCount} ordersOpen={ordersOpen} search={search} onSearch={setSearch} searchPlaceholder={searchPlaceholder} diet={diet} onDiet={changeDiet} kind={kind} onKind={setKind} sort={sort} onSort={setSort} activeStallId={activeStall?.id} onOpenStall={openStall} />
+                <SidePanel greetingIsTitle={!heading && view !== "deal"} greetingText={greetingFor(user)} stalls={stalls} menuStalls={menuStalls} demoMode={demoMode} openCount={openCount} ordersOpen={ordersOpen} search={search} onSearch={setSearch} searchPlaceholder={searchPlaceholder} diet={diet} onDiet={changeDiet} kind={kind} onKind={setKind} sort={sort} onSort={setSort} activeStallId={activeStall?.id} onOpenStall={openStall} />
               </div>
             )}
             <div className="min-w-0 space-y-6">
