@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,11 +70,20 @@ public class SoldOutService {
             double own = median(new ArrayList<>(days.values()));
             double stall = median(stallMinutes.get(stallOf.get(dish)));
             double weight = days.size() / (days.size() + PRIOR_DAYS);
-            int minute = (int) Math.round((weight * own + (1 - weight) * stall) / 15.0) * 15;
-            times.add(new SoldOutTime(dish, LocalTime.of(Math.min(minute / 60, 23), minute % 60), days.size(), WINDOW_DAYS));
+            // Never past 23:45: just before midnight would round to 24:00.
+            int minute = Math.min((int) Math.round((weight * own + (1 - weight) * stall) / 15.0) * 15, 23 * 60 + 45);
+            times.add(new SoldOutTime(dish, LocalTime.of(minute / 60, minute % 60), days.size(), WINDOW_DAYS));
         });
         times.sort((a, b) -> Integer.compare(b.days(), a.days()));
         return times;
+    }
+
+    /** Nightly: events older than the window are never shown again, and the
+     * privacy page says they're kept for four weeks. */
+    @Scheduled(cron = "0 55 3 * * *", zone = "Asia/Kolkata")
+    @Transactional
+    public int purgeExpired() {
+        return events.deleteOlderThan(clock.instant().minus(Duration.ofDays(WINDOW_DAYS)));
     }
 
     static double median(List<Integer> values) {

@@ -40,6 +40,7 @@ export default function PrivacyPage() {
             <li><span className="font-semibold">&ldquo;Amazing&rdquo; / &ldquo;Not worth it&rdquo; votes</span> you give dishes. Everyone sees only the totals for each dish, never who voted. Tap your choice again to take a vote back.</li>
             <li><span className="font-semibold">Your Deal me a dish keeps and skips</span>, if you&apos;re logged in. A small model learns from them which dishes you, and students in general, tend to keep, so the cards you&apos;re dealt suit you better. It&apos;s on by default; turn off <strong>Learn from my Deal me a dish swipes</strong> in Account and your swipes are deleted and the model is retrained without them. Logged out, nothing about your swipes is kept.</li>
           </ul>
+          <p>Our server also writes a line for each request to the site: the time, the page, your IP address and your browser type. We use it to fix problems and stop abuse, such as someone guessing passwords. Old lines are overwritten as new ones come in.</p>
           <p>We don&apos;t take payments online, so we never see card or UPI details. You pay the stall in person.</p>
         </Section>
 

@@ -7,14 +7,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** "Most loved this week": dishes students rated Amazing or kept in Deal me
  * a dish over the last seven days. Works on menu-only stalls, since it needs
- * no orders. A dish shows only with at least MIN_LOVES between the two, and
+ * no orders. A dish shows only once MIN_LOVES different students loved it, and
  * never when more students said "Not worth it" than "Amazing". Totals only,
  * never who. */
 @Service
@@ -34,32 +36,34 @@ public class HotService {
         this.clock = clock;
     }
 
-    /** amazing / notWorthIt: votes this week; keeps: times kept in Deal this week. */
+    /** amazing / notWorthIt: votes this week; keeps: students who kept it in Deal this week. */
     public record HotDish(Long menuItemId, Long stallId, long amazing, long notWorthIt, long keeps) {
-        long loves() {
-            return amazing + keeps;
-        }
     }
 
     @Transactional(readOnly = true)
     public List<HotDish> thisWeek() {
         Instant since = clock.instant().minus(WINDOW);
         Map<Long, HotDish> byDish = new HashMap<>();
+        // Everyone who loved a dish either way. A set, so one student who
+        // keeps being dealt the same dish, or also votes for it, counts once.
+        Map<Long, Set<Long>> fans = new HashMap<>();
         for (Object[] row : voteRepository.countsPerDishSince(since)) {
             Long id = (Long) row[0];
             byDish.put(id, new HotDish(id, (Long) row[1], ((Number) row[2]).longValue(), ((Number) row[3]).longValue(), 0));
         }
-        for (Object[] row : swipeRepository.keepsPerDishSince(since)) {
-            Long id = (Long) row[0];
-            long keeps = ((Number) row[2]).longValue();
-            HotDish votes = byDish.get(id);
-            byDish.put(id, votes == null
-                    ? new HotDish(id, (Long) row[1], 0, 0, keeps)
-                    : new HotDish(id, votes.stallId(), votes.amazing(), votes.notWorthIt(), keeps));
+        for (Object[] row : voteRepository.amazingVotersSince(since)) {
+            fans.computeIfAbsent((Long) row[0], id -> new HashSet<>()).add((Long) row[1]);
         }
+        for (Object[] row : swipeRepository.keepersSince(since)) {
+            Long id = (Long) row[0];
+            fans.computeIfAbsent(id, k -> new HashSet<>()).add((Long) row[2]);
+            byDish.merge(id, new HotDish(id, (Long) row[1], 0, 0, 1),
+                    (dish, one) -> new HotDish(id, dish.stallId(), dish.amazing(), dish.notWorthIt(), dish.keeps() + 1));
+        }
+        Comparator<HotDish> mostFans = Comparator.comparingInt(dish -> -fans.get(dish.menuItemId()).size());
         return byDish.values().stream()
-                .filter(dish -> dish.loves() >= MIN_LOVES && dish.amazing() >= dish.notWorthIt())
-                .sorted(Comparator.comparingLong(HotDish::loves).reversed().thenComparing(HotDish::menuItemId))
+                .filter(dish -> fans.getOrDefault(dish.menuItemId(), Set.of()).size() >= MIN_LOVES && dish.amazing() >= dish.notWorthIt())
+                .sorted(mostFans.thenComparing(HotDish::menuItemId))
                 .limit(LIMIT)
                 .toList();
     }

@@ -8,7 +8,7 @@ import { stallTint } from "./browse";
 function reason(dish) {
   const parts = [];
   if (dish.amazing) parts.push(`${dish.amazing} said amazing`);
-  if (dish.keeps) parts.push(`kept ${dish.keeps}× in Deal`);
+  if (dish.keeps) parts.push(`${dish.keeps} kept it in Deal`);
   return parts.join(" · ");
 }
 

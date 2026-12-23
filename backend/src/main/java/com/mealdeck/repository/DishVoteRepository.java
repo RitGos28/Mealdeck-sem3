@@ -25,6 +25,10 @@ public interface DishVoteRepository extends JpaRepository<DishVote, Long> {
             + "group by v.menuItem.id, v.menuItem.stall.id")
     List<Object[]> countsPerDishSince(@Param("since") java.time.Instant since);
 
+    /** Who said Amazing since then: [menuItemId, studentId]. */
+    @Query("select v.menuItem.id, v.student.id from DishVote v where v.amazing = true and v.createdAt >= :since")
+    List<Object[]> amazingVotersSince(@Param("since") java.time.Instant since);
+
     @Modifying
     @Query("delete from DishVote v where v.student.id = :studentId")
     int deleteByStudentId(@Param("studentId") Long studentId);
