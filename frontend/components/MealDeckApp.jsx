@@ -598,7 +598,7 @@ export default function MenuExperience({ stalls, demoMode }) {
           {activeStall.listingOnly && (
             <p className="rounded-2xl bg-[#F0F2EF] px-4 py-3 text-sm text-ink">
               <strong>{activeStall.name} isn&apos;t taking pre-orders on MealDeck yet.</strong> Here&apos;s the menu so you can decide; order at the counter for now.
-              {!demoMode && <PreorderAsk stall={activeStall} className="mt-3" />}
+              {!demoMode && <PreorderAsk key={activeStall.id} stall={activeStall} user={user} className="mt-3" />}
             </p>
           )}
           {filterRow}

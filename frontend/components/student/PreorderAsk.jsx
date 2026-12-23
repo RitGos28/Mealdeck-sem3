@@ -1,34 +1,42 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import Toast from "../Toast";
 import { api } from "../../lib/api";
 
 // "Want to pre-order here?" on a stall that's menu only: one tap tells us
 // you'd use pre-ordering at this stall (tap again to take it back). We count
 // the taps per stall to show the stall how many students asked. Logged-out
-// visitors are sent to log in first.
-export default function PreorderAsk({ stall, className = "" }) {
-  const router = useRouter();
-  // loading | loggedOut | none | asked | error
+// visitors get a toast with a way to log in, and stay on the menu.
+// `user` is from useCurrentUser: undefined while loading, null when logged
+// out. Vendors and admins can't ask, so they don't see the button.
+export default function PreorderAsk({ stall, user, className = "" }) {
+  const isStudent = user?.role === "STUDENT";
+  // loading | none | asked | error, for a logged-in student
   const [state, setState] = useState("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [loginToast, setLoginToast] = useState(0); // see Toast's `shown`
+  const closeToast = useCallback(() => setLoginToast(0), []);
 
   useEffect(() => {
+    if (!isStudent) return undefined;
     let active = true;
     api("/api/preorder-requests").then(
       (ids) => active && setState(ids.includes(stall.id) ? "asked" : "none"),
-      (err) => active && setState(err.status === 401 || err.status === 403 ? "loggedOut" : "error"),
+      () => active && setState("error"),
     );
     return () => { active = false; };
-  }, [stall.id]);
+  }, [stall.id, isStudent]);
 
-  if (state === "loading" || state === "error") return null;
+  if (user === undefined || (user && !isStudent)) return null;
+  if (isStudent && (state === "loading" || state === "error")) return null;
+
+  const askToLogIn = () => setLoginToast((count) => count + 1);
 
   async function toggle() {
-    if (state === "loggedOut") {
-      router.push(`/login?next=${encodeURIComponent(`/?stall=${stall.id}`)}`);
+    if (!isStudent) {
+      askToLogIn();
       return;
     }
     setBusy(true);
@@ -37,13 +45,15 @@ export default function PreorderAsk({ stall, className = "" }) {
       await api(`/api/preorder-requests/${stall.id}`, { method: state === "asked" ? "DELETE" : "PUT" });
       setState(state === "asked" ? "none" : "asked");
     } catch (err) {
-      setMessage(err.message);
+      // The login ran out while the page was open.
+      if (err.status === 401 || err.status === 403) askToLogIn();
+      else setMessage(err.message);
     } finally {
       setBusy(false);
     }
   }
 
-  const asked = state === "asked";
+  const asked = isStudent && state === "asked";
   return (
     <div className={className}>
       <button
@@ -53,10 +63,17 @@ export default function PreorderAsk({ stall, className = "" }) {
         aria-pressed={asked}
         className={`flex min-h-11 items-center rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${asked ? "bg-mint text-mint-ink hover:bg-[#D8E8DC]" : "border border-deck text-deck hover:bg-mint"}`}
       >
-        {asked ? "✓ You asked for pre-orders here · undo" : state === "loggedOut" ? "Want to pre-order here? Log in to say so" : "Want to pre-order here?"}
+        {asked ? "✓ You asked for pre-orders here · undo" : "Want to pre-order here?"}
       </button>
       <p className="mt-1.5 text-xs text-muted">We count these and show the stall how many students asked.</p>
       {message && <p role="alert" className="mt-1 text-xs text-danger">{message}</p>}
+      <Toast
+        shown={loginToast}
+        message="Please log in to use this feature."
+        actionLabel="Log in"
+        actionHref={`/login?next=${encodeURIComponent(`/?stall=${stall.id}`)}`}
+        onClose={closeToast}
+      />
     </div>
   );
 }
