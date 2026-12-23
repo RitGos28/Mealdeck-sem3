@@ -9,11 +9,13 @@ WORKDIR /app
 # every dependency.
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN ./mvnw -B -q dependency:go-offline
+# The cache mount keeps finished downloads when this step fails (see
+# frontend/Dockerfile). It isn't part of the image, so `package` needs it too.
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
 
 COPY src src
 # Tests run in CI, not in the image build.
-RUN ./mvnw -B -q package -DskipTests \
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests \
     && java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted
 
 # ---- runtime: JRE only, one image layer per Spring Boot jar layer ----
