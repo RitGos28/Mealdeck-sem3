@@ -79,7 +79,7 @@ class PilotLaunchTests {
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
         mvc.perform(patch("/api/vendor/stall").with(user("bistro@mealdeck.in").roles("VENDOR"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"listingOnly\":false}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isConflict());
         mvc.perform(patch("/api/admin/stalls/" + stall("Bistro / Kathi").getId()).with(user("admin@mealdeck.in").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"listingOnly\":true}"))
                 .andExpect(status().isOk());

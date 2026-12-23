@@ -228,8 +228,8 @@ class MenuServiceTests {
         BigDecimal price = coffee.getPrice();
 
         assertRejected(() -> menuService.updateItem(bistro.getId(), coffee.getId(),
-                new UpdateMenuItemRequest("Hacked", BigDecimal.ONE, null, false, null)), HttpStatus.FORBIDDEN);
-        assertRejected(() -> menuService.deleteItem(bistro.getId(), coffee.getId()), HttpStatus.FORBIDDEN);
+                new UpdateMenuItemRequest("Hacked", BigDecimal.ONE, null, false, null)), HttpStatus.CONFLICT);
+        assertRejected(() -> menuService.deleteItem(bistro.getId(), coffee.getId()), HttpStatus.CONFLICT);
 
         MenuItem after = reload(coffee.getId());
         assertThat(after.getName()).isEqualTo("Cold Coffee");

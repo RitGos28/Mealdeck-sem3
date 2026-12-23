@@ -101,7 +101,7 @@ public class AccountDeletionService {
     public Status request(Long studentId, String password) {
         Student student = get(studentId);
         if (password == null || !passwordEncoder.matches(password, student.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "That password isn't right");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That password isn't right");
         }
         if (student.getDeletionRequestedAt() != null) return status(student);
         if (orderRepository.existsByStudentIdAndPickupDateAndStatusIn(studentId, today(), LIVE)) {

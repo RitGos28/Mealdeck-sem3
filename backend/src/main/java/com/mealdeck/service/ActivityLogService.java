@@ -35,7 +35,9 @@ public class ActivityLogService {
 
     @Transactional
     public void record(Type type, Long studentId, Long subjectId, String message) {
-        repository.save(new ActivityLog(clock.instant(), type, studentId, subjectId, message));
+        // A line that's too long is cut, never a reason to refuse the order it describes.
+        String line = message.length() > ActivityLog.MAX_MESSAGE ? message.substring(0, ActivityLog.MAX_MESSAGE - 1) + "…" : message;
+        repository.save(new ActivityLog(clock.instant(), type, studentId, subjectId, line));
         log.info("student {} {}", studentId, message);
     }
 
