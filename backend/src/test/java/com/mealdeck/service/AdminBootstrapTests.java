@@ -103,10 +103,9 @@ class AdminBootstrapTests {
         mvc.perform(post("/api/auth/admin/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"admin@mealdeck.in\",\"code\":\"000000\"}"))
                 .andExpect(status().isBadRequest());
-        MockHttpSession session = new MockHttpSession();
-        mvc.perform(post("/api/auth/admin/login").session(session).contentType(MediaType.APPLICATION_JSON)
+        MockHttpSession session = (MockHttpSession) mvc.perform(post("/api/auth/admin/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"admin@mealdeck.in\",\"code\":\"" + code + "\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
         mvc.perform(get("/api/admin/stalls").session(session)).andExpect(status().isOk());
 
         // A code works once.

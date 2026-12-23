@@ -7,6 +7,7 @@ import com.mealdeck.repository.MenuItemRepository;
 import com.mealdeck.repository.OrderRepository;
 import com.mealdeck.repository.StallRepository;
 import com.mealdeck.repository.VendorRepository;
+import com.mealdeck.security.LoginSessions;
 import com.mealdeck.web.MenuItemRequests.CreateStallRequest;
 import com.mealdeck.web.AdminUserRequests.UpdateVendorRequest;
 import java.util.List;
@@ -30,11 +31,13 @@ public class AdminAccountService {
     private final PasswordEncoder passwordEncoder;
     private final com.mealdeck.repository.PreorderRequestRepository preorderRequestRepository;
     private final com.mealdeck.repository.StallBlockRepository stallBlockRepository;
+    private final LoginSessions loginSessions;
 
     public AdminAccountService(StallRepository stallRepository, VendorRepository vendorRepository, MenuItemRepository menuItemRepository,
             MenuService menuService, OrderRepository orderRepository, PasswordEncoder passwordEncoder,
             com.mealdeck.repository.PreorderRequestRepository preorderRequestRepository,
-            com.mealdeck.repository.StallBlockRepository stallBlockRepository) {
+            com.mealdeck.repository.StallBlockRepository stallBlockRepository, LoginSessions loginSessions) {
+        this.loginSessions = loginSessions;
         this.stallBlockRepository = stallBlockRepository;
         this.preorderRequestRepository = preorderRequestRepository;
         this.stallRepository = stallRepository;
@@ -61,7 +64,7 @@ public class AdminAccountService {
         for (MenuItem item : menuItemRepository.findByStallId(id)) {
             menuService.removeDish(item);
         }
-        vendorRepository.findByStallId(id).ifPresent(vendorRepository::delete);
+        vendorRepository.findByStallId(id).ifPresent(this::removeVendor);
         preorderRequestRepository.deleteByStallId(id);
         stallBlockRepository.deleteByStallId(id);
         stallRepository.delete(stall);
@@ -83,6 +86,10 @@ public class AdminAccountService {
     @Transactional
     public Vendor updateVendor(Long id, UpdateVendorRequest request) {
         Vendor vendor = vendorRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No vendor " + id));
+        boolean newPassword = request.password() != null && !request.password().isBlank();
+        boolean newEmail = request.email() != null && !request.email().trim().equalsIgnoreCase(vendor.getEmail());
+        // Sessions are filed under the email, so end them before it changes.
+        if (newPassword || newEmail) loginSessions.endAll(vendor.getEmail());
         if (request.email() != null) {
             if (!EmailDomains.isStaffEmail(request.email())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vendor login email must be a " + EmailDomains.STAFF_DOMAIN + " address");
             vendorRepository.findByEmail(request.email().trim().toLowerCase()).filter(other -> !other.getId().equals(id))
@@ -90,16 +97,21 @@ public class AdminAccountService {
             vendor.setEmail(request.email().trim().toLowerCase());
         }
         if (request.realEmail() != null) vendor.setRealEmail(request.realEmail().isBlank() ? null : request.realEmail().trim());
-        if (request.password() != null && !request.password().isBlank()) {
+        if (newPassword) {
             if (request.password().length() < 6) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least 6 characters");
             vendor.setPasswordHash(passwordEncoder.encode(request.password()));
         }
         return vendorRepository.save(vendor);
     }
 
+    private void removeVendor(Vendor vendor) {
+        vendorRepository.delete(vendor);
+        loginSessions.endAll(vendor.getEmail());
+    }
+
     @Transactional
     public void deleteVendor(Long id) {
         Vendor vendor = vendorRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No vendor " + id));
-        vendorRepository.delete(vendor);
+        removeVendor(vendor);
     }
 }
