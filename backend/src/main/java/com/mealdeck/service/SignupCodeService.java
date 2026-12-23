@@ -164,7 +164,9 @@ public class SignupCodeService {
      * the call then fails. Uses up the code on success, so it works once.
      * A code only works for what it was sent for. */
     public void consume(String email, String code, Purpose purpose) {
-        EmailCode row = emailCodeRepository.findByEmail(email).orElse(null);
+        // Locked until commit, so guesses sent at the same moment are counted
+        // one after another and can't get past the limit together.
+        EmailCode row = emailCodeRepository.findByEmailForUpdate(email).orElse(null);
         boolean usable = row != null
                 && row.getPurpose() == purpose
                 && row.getCodeHash() != null

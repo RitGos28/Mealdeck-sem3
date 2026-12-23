@@ -27,6 +27,7 @@ import java.util.TreeSet;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -79,8 +80,13 @@ public class OrderService {
     /** A cart can hold items from several stalls; each vendor must only ever
      * see their own orders, so checkout splits the cart into one Order per
      * stall here and returns all of them together for one confirmation.
-     * Each stall's order gets its own pickup slot, from pickupTimes. */
-    @Transactional
+     * Each stall's order gets its own pickup slot, from pickupTimes.
+     *
+     * READ_COMMITTED because MySQL's default (REPEATABLE READ) fixes what a
+     * transaction can see at its first read, before it waits for the stall
+     * lock: requireRoomInSlot would then count without the order that just
+     * committed, and overbook the slot. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<Order> checkout(Long studentId, CreateOrderRequest request) {
         if (request.items() == null || request.items().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart is empty");
