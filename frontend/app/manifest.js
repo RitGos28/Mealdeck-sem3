@@ -6,7 +6,7 @@ export default function manifest() {
     id: "/",
     name: "MealDeck",
     short_name: "MealDeck",
-    description: "Every campus food stall's menu and prices in one place. Pre-ordering opens stall by stall; you pay at the counter.",
+    description: "Menus and prices from Bennett University campus food stalls in one place. Student-built, not official. Pre-ordering opens stall by stall; you pay at the counter.",
     start_url: "/",
     scope: "/",
     display: "standalone",

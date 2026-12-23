@@ -14,6 +14,10 @@ public interface SoldOutEventRepository extends JpaRepository<SoldOutEvent, Long
     List<SoldOutEvent> findSince(@Param("since") Instant since);
 
     @Modifying
+    @Query("delete from SoldOutEvent e where e.occurredAt < :before")
+    int deleteOlderThan(@Param("before") Instant before);
+
+    @Modifying
     @Query("delete from SoldOutEvent e where e.menuItem.id = :menuItemId")
     int deleteByMenuItemId(@Param("menuItemId") Long menuItemId);
 }

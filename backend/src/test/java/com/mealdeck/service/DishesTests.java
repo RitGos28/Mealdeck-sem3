@@ -37,6 +37,9 @@ class DishesTests {
     HotService hotService;
 
     @Autowired
+    com.mealdeck.repository.SoldOutEventRepository soldOutEvents;
+
+    @Autowired
     DishVoteService voteService;
 
     @Autowired
@@ -85,6 +88,35 @@ class DishesTests {
         orderService.advanceStatus(stallId, order.getId(), OrderStatus.ACCEPTED);
         orderService.advanceStatus(stallId, order.getId(), OrderStatus.READY);
         orderService.advanceStatus(stallId, order.getId(), OrderStatus.COMPLETED);
+    }
+
+    @Test
+    void oneStudentCantMakeADishMostLoved() {
+        MenuItem roll = dish("Paneer Kathi Roll");
+        Long fan = student().getId();
+        for (int i = 0; i < 5; i++) dealLearning.record(fan, List.of(new Swipe(roll.getId(), true)));
+        voteService.vote(fan, roll.getId(), true);
+        dealLearning.record(student().getId(), List.of(new Swipe(roll.getId(), true)));
+        assertThat(hotService.thisWeek()).isEmpty(); // seven loves, two students
+
+        dealLearning.record(student().getId(), List.of(new Swipe(roll.getId(), true)));
+        assertThat(hotService.thisWeek()).containsExactly(new HotService.HotDish(roll.getId(), roll.getStall().getId(), 1, 0, 3));
+    }
+
+    @Test
+    void soldOutTimesLateAtNightRoundToBeforeMidnightAndOldOnesAreDeleted() {
+        MenuItem roll = dish("Paneer Kathi Roll");
+        for (int day = 1; day <= 3; day++) soldOut(roll, day, "23:58");
+        assertThat(soldOutService.usualTimes()).extracting(SoldOutService.SoldOutTime::usually).containsExactly(LocalTime.of(23, 45));
+
+        soldOut(roll, 40, "14:00");
+        assertThat(soldOutService.purgeExpired()).isEqualTo(1);
+        assertThat(soldOutEvents.count()).isEqualTo(3);
+    }
+
+    private void soldOut(MenuItem item, int daysAgo, String time) {
+        java.time.Instant at = java.time.LocalDate.of(2026, 9, 29).minusDays(daysAgo).atTime(LocalTime.parse(time)).atZone(java.time.ZoneId.of("Asia/Kolkata")).toInstant();
+        soldOutEvents.save(new com.mealdeck.model.SoldOutEvent(item, at, true));
     }
 
     @Test
