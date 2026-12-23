@@ -4,6 +4,10 @@
 FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /app
 
+# Where mvnw gets Maven itself; empty means Maven Central. CI sets it when
+# Central refuses (see .github/workflows/deploy.yml).
+ARG MVNW_REPOURL=
+
 # Maven wrapper + pom first, and resolve dependencies in their own layer:
 # a source-only change reuses this cached layer instead of re-downloading
 # every dependency.

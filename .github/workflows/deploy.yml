@@ -50,15 +50,16 @@ jobs:
           cache-dependency-path: backend/pom.xml
 
       - name: Download Maven
-        # mvnw fetches Maven itself, which the cache above doesn't cover. One
-        # failed download used to fail the run and skip its deploy.
+        # mvnw fetches Maven itself, which the cache above doesn't cover.
+        # Maven Central sometimes refuses GitHub's machines for minutes, which
+        # failed the run and skipped its deploy, so fall back to Google's copy
+        # of it. The checksum in maven-wrapper.properties covers both.
         working-directory: backend
         run: |
-          for attempt in 1 2 3 4; do
-            ./mvnw -v && exit 0
-            sleep $((attempt * 10))
-          done
-          exit 1
+          ./mvnw -v && exit 0
+          export MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2
+          echo "MVNW_REPOURL=$MVNW_REPOURL" >> "$GITHUB_ENV"
+          ./mvnw -v || { sleep 10; ./mvnw -v; }
 
       - name: Backend tests
         working-directory: backend
@@ -104,7 +105,8 @@ jobs:
         # cache is kept, so the deploy's build reuses it.
         run: |
           tag="${{ github.run_id }}"
-          docker build -t "mealdeck-ci-backend:$tag" backend
+          docker build -t "mealdeck-ci-backend:$tag" \
+            --build-arg MVNW_REPOURL="${MVNW_REPOURL:-}" backend
           docker build -t "mealdeck-ci-frontend:$tag" \
             --build-arg BACKEND_INTERNAL_URL=http://backend:8080 frontend
 
