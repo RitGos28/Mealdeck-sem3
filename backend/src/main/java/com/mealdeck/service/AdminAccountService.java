@@ -5,7 +5,6 @@ import com.mealdeck.model.Stall;
 import com.mealdeck.model.Vendor;
 import com.mealdeck.repository.MenuItemRepository;
 import com.mealdeck.repository.OrderRepository;
-import com.mealdeck.repository.ReportRepository;
 import com.mealdeck.repository.StallRepository;
 import com.mealdeck.repository.VendorRepository;
 import com.mealdeck.web.MenuItemRequests.CreateStallRequest;
@@ -26,14 +25,14 @@ public class AdminAccountService {
     private final StallRepository stallRepository;
     private final VendorRepository vendorRepository;
     private final MenuItemRepository menuItemRepository;
-    private final ReportRepository reportRepository;
+    private final MenuService menuService;
     private final OrderRepository orderRepository;
     private final PasswordEncoder passwordEncoder;
     private final com.mealdeck.repository.PreorderRequestRepository preorderRequestRepository;
     private final com.mealdeck.repository.StallBlockRepository stallBlockRepository;
 
     public AdminAccountService(StallRepository stallRepository, VendorRepository vendorRepository, MenuItemRepository menuItemRepository,
-            ReportRepository reportRepository, OrderRepository orderRepository, PasswordEncoder passwordEncoder,
+            MenuService menuService, OrderRepository orderRepository, PasswordEncoder passwordEncoder,
             com.mealdeck.repository.PreorderRequestRepository preorderRequestRepository,
             com.mealdeck.repository.StallBlockRepository stallBlockRepository) {
         this.stallBlockRepository = stallBlockRepository;
@@ -41,13 +40,13 @@ public class AdminAccountService {
         this.stallRepository = stallRepository;
         this.vendorRepository = vendorRepository;
         this.menuItemRepository = menuItemRepository;
-        this.reportRepository = reportRepository;
+        this.menuService = menuService;
         this.orderRepository = orderRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     /** Removes a stall that was never ordered from (set up by mistake, or a
-     * placeholder), with its menu, stock reports and vendor login. A stall
+     * placeholder), with its menu, its dishes' reports and votes, and vendor login. A stall
      * with any order history is refused: deleting it would take students'
      * past orders with it, so close it or remove its vendor instead. */
     @Transactional
@@ -60,8 +59,7 @@ public class AdminAccountService {
                     + (orders == 1 ? "" : "s") + ". Mark it closed or remove its vendor login instead of deleting it.");
         }
         for (MenuItem item : menuItemRepository.findByStallId(id)) {
-            reportRepository.deleteByMenuItemId(item.getId());
-            menuItemRepository.delete(item);
+            menuService.removeDish(item);
         }
         vendorRepository.findByStallId(id).ifPresent(vendorRepository::delete);
         preorderRequestRepository.deleteByStallId(id);

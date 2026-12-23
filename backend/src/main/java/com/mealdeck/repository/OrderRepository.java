@@ -15,6 +15,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     long countByStallId(Long stallId);
 
+    /** Whether a dish is on any order, whatever became of the order. */
+    @Query("select count(i) > 0 from OrderItem i where i.menuItem.id = :menuItemId")
+    boolean anyWithMenuItem(@Param("menuItemId") Long menuItemId);
+
     // Fetch join so OrderDto.from() can read items/menuItem/stall outside the
     // transaction without a LazyInitializationException (open-in-view is off,
     // same reasoning as StallRepository.findAllWithMenuItems).
@@ -73,8 +77,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             + "and o.status in (com.mealdeck.model.OrderStatus.PLACED, com.mealdeck.model.OrderStatus.ACCEPTED, com.mealdeck.model.OrderStatus.READY)")
     long countOpenForStudentAtStall(@Param("studentId") Long studentId, @Param("stallId") Long stallId, @Param("date") LocalDate date);
 
-    /** Whether the student has an order a stall is still working on. */
-    boolean existsByStudentIdAndStatusIn(Long studentId, java.util.Collection<com.mealdeck.model.OrderStatus> statuses);
+    /** Whether the student has an order for `date` in one of these statuses.
+     * One day only, like countOpenForStudentAtStall and for the same reason. */
+    boolean existsByStudentIdAndPickupDateAndStatusIn(Long studentId, LocalDate date, java.util.Collection<com.mealdeck.model.OrderStatus> statuses);
 
     @Query("select distinct o.stall.id from Order o where o.pickupDate = :date")
     List<Long> findStallIdsWithOrdersOn(@Param("date") LocalDate date);

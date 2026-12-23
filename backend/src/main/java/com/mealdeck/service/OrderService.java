@@ -107,6 +107,9 @@ public class OrderService {
             }
             MenuItem item = menuItemRepository.findById(line.menuItemId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No menu item " + line.menuItemId()));
+            if (item.isArchived()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, item.getName() + " is no longer on the menu");
+            }
             if (!item.isAvailable()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, item.getName() + " is out of stock");
             }

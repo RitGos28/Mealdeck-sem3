@@ -44,6 +44,11 @@ public class MenuItem {
     @Column(length = 1500)
     private String choices;
 
+    /** Deleted by the stall, but on past orders, which still need its name:
+     * it's off the menu for good. Nullable for rows older than the column;
+     * null means not archived. Stall.menuItems leaves archived dishes out. */
+    private Boolean archived;
+
     protected MenuItem() {
     }
 
@@ -116,6 +121,15 @@ public class MenuItem {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public boolean isArchived() {
+        return Boolean.TRUE.equals(archived);
+    }
+
+    public void archive() {
+        this.archived = true;
+        this.available = false;
     }
 
     public String getChoices() {
