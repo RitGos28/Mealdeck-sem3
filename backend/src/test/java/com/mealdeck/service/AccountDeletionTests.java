@@ -94,7 +94,7 @@ class AccountDeletionTests {
     void askingNeedsTheRightPasswordAndSchedulesDeletionADayLater() {
         Student student = newStudent();
 
-        assertRejected(() -> accountDeletion.request(student.getId(), "wrong-password"), HttpStatus.FORBIDDEN);
+        assertRejected(() -> accountDeletion.request(student.getId(), "wrong-password"), HttpStatus.CONFLICT);
         assertThat(accountDeletion.status(student).scheduledFor()).isNull();
 
         var status = accountDeletion.request(student.getId(), PASSWORD);

@@ -72,6 +72,8 @@ public class PitchService {
         List<Order> orders = orderRepository.findAllWithItems().stream()
                 .filter(o -> o.getStudent() == null || !isTest(o.getStudent()))
                 .filter(o -> o.getStatus() != OrderStatus.CANCELLED)
+                // Test orders from before pickup slots existed have no date to count under.
+                .filter(o -> o.getPickupDate() != null && o.getPickupTime() != null)
                 .toList();
 
         // Days each customer ordered on; a repeat customer came back another day.

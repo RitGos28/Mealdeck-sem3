@@ -151,11 +151,11 @@ class SecurityRulesTests {
 
         mvc.perform(patch("/api/vendor/menu-items/" + coffee.getId()).with(VENDOR)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"available\":false}"))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("That item belongs to another stall"));
         mvc.perform(patch("/api/vendor/orders/" + snapOrder + "/status").with(VENDOR)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACCEPTED\"}"))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("That order belongs to another stall"));
         mvc.perform(get("/api/vendor/orders").with(VENDOR))
                 .andExpect(status().isOk())

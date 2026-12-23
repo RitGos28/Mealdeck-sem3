@@ -20,7 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class StudentService {
 
-    private static final int MIN_PASSWORD_LENGTH = 6;
+    static final int MAX_NAME_LENGTH = 100;
+    static final int MAX_PHONE_LENGTH = 30;
 
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
@@ -70,16 +71,12 @@ public class StudentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, EmailDomains.studentEmailProblem(email));
         }
         emailStanding.requireCanSignUp(email);
-        if (request.password() == null || request.password().length() < MIN_PASSWORD_LENGTH) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
-        }
+        Passwords.requireValid(request.password());
         if (!request.password().equals(request.confirmPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Passwords do not match");
         }
-        if (request.name() == null || request.name().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name is required");
-        }
+        requireName(request.name());
+        requirePhone(request.phone());
         signupCodeService.consume(email, request.code(), Purpose.SIGNUP);
         if (studentRepository.findByEmail(email).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists");
@@ -97,10 +94,7 @@ public class StudentService {
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public Student resetPassword(PasswordResetRequest request) {
         String email = SignupCodeService.normalize(request.email());
-        if (request.password() == null || request.password().length() < MIN_PASSWORD_LENGTH) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
-        }
+        Passwords.requireValid(request.password());
         if (!request.password().equals(request.confirmPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Passwords do not match");
         }
@@ -127,8 +121,9 @@ public class StudentService {
     @Transactional
     public Student createByAdmin(CreateStudentRequest request) {
         validateEmail(request.email(), null);
-        validatePassword(request.password());
+        Passwords.requireValid(request.password());
         requireName(request.name());
+        requirePhone(request.phone());
         Student created = studentRepository.save(new Student(request.email().trim().toLowerCase(), passwordEncoder.encode(request.password()), request.name().trim(), blankToNull(request.phone())));
         activityLog.record(com.mealdeck.model.ActivityLog.Type.ACCOUNT_CREATED, created.getId(), null, "had an account created by an admin");
         return created;
@@ -142,8 +137,9 @@ public class StudentService {
         // Sessions are filed under the email, so end them before it changes.
         if (newPassword || newEmail) loginSessions.endAll(student.getEmail());
         if (request.email() != null) { validateEmail(request.email(), id); student.setEmail(request.email().trim().toLowerCase()); }
-        if (newPassword) { validatePassword(request.password()); student.setPasswordHash(passwordEncoder.encode(request.password())); }
+        if (newPassword) { Passwords.requireValid(request.password()); student.setPasswordHash(passwordEncoder.encode(request.password())); }
         if (request.name() != null) { requireName(request.name()); student.setName(request.name().trim()); }
+        requirePhone(request.phone());
         if (request.phone() != null) student.setPhone(blankToNull(request.phone()));
         return studentRepository.save(student);
     }
@@ -184,12 +180,13 @@ public class StudentService {
                 .ifPresent(student -> { throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists"); });
     }
 
-    private void validatePassword(String password) {
-        if (password == null || password.length() < MIN_PASSWORD_LENGTH) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least " + MIN_PASSWORD_LENGTH + " characters");
-    }
-
     private void requireName(String name) {
         if (name == null || name.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name is required");
+        if (name.trim().length() > MAX_NAME_LENGTH) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Name can be at most " + MAX_NAME_LENGTH + " characters");
+    }
+
+    private void requirePhone(String phone) {
+        if (phone != null && phone.trim().length() > MAX_PHONE_LENGTH) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Phone number can be at most " + MAX_PHONE_LENGTH + " characters");
     }
 
     private static String blankToNull(String value) { return value == null || value.isBlank() ? null : value.trim(); }

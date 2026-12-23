@@ -100,7 +100,7 @@ public class EmailStandingService {
     /** Called before a sign-up code is sent and at sign-up. */
     public void requireCanSignUp(String email) {
         if (activeFlag(emailKeys.key(email)).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This email can't be used on MealDeck. Email ritwik@mealdeck.in if you think this is a mistake.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This email can't be used on MealDeck. Email ritwik@mealdeck.in if you think this is a mistake.");
         }
     }
 

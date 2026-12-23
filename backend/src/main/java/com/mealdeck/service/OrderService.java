@@ -37,6 +37,9 @@ public class OrderService {
     /** How long a READY order waits to be collected before it's a no-show. */
     public static final Duration NO_SHOW_AFTER = Duration.ofMinutes(15);
 
+    static final int MAX_QUANTITY = 50;
+    static final int MAX_LINES = 50;
+
     private final OrderRepository orderRepository;
     private final MenuItemRepository menuItemRepository;
     private final StallRepository stallRepository;
@@ -91,6 +94,9 @@ public class OrderService {
         if (request.items() == null || request.items().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart is empty");
         }
+        if (request.items().size() > MAX_LINES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can order at most " + MAX_LINES + " different dishes at a time");
+        }
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Log in as a student to order"));
         Map<Long, LocalTime> pickupTimes = request.pickupTimes() != null ? request.pickupTimes() : Map.of();
@@ -102,6 +108,12 @@ public class OrderService {
         String hostelRoom = cleanRoom(request.hostelRoom());
         Map<Long, Order> ordersByStall = new LinkedHashMap<>();
         for (OrderItemRequest line : request.items()) {
+            if (line == null || line.menuItemId() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Something in your bag is missing its dish. Empty the bag and add it again");
+            }
+            if (line.quantity() > MAX_QUANTITY) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can order at most " + MAX_QUANTITY + " of one dish at a time");
+            }
             if (line.quantity() <= 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity must be positive");
             }
@@ -225,7 +237,7 @@ public class OrderService {
     public Order advanceStatus(Long stallId, Long orderId, OrderStatus next) {
         Order order = getOrder(orderId);
         if (!order.getStall().getId().equals(stallId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "That order belongs to another stall");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That order belongs to another stall");
         }
         if (!order.getStatus().canTransitionTo(next)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,

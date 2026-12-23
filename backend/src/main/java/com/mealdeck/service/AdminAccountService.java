@@ -76,8 +76,20 @@ public class AdminAccountService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Vendor login email must be a " + EmailDomains.STAFF_DOMAIN + " address");
         }
-        Stall stall = stallRepository.save(new Stall(request.stallName()));
-        Vendor vendor = new Vendor(request.vendorEmail(), passwordEncoder.encode(request.vendorPassword()), request.vendorRealEmail(), stall);
+        Passwords.requireValid(request.vendorPassword());
+        String name = request.stallName() == null ? "" : request.stallName().trim();
+        if (name.isEmpty() || name.length() > MenuService.MAX_NAME_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give the stall a name of at most " + MenuService.MAX_NAME_LENGTH + " characters");
+        }
+        if (stallRepository.existsByName(name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "There's already a stall called " + name);
+        }
+        String email = request.vendorEmail().trim().toLowerCase();
+        if (vendorRepository.findByEmail(email).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with that email already exists");
+        }
+        Stall stall = stallRepository.save(new Stall(name));
+        Vendor vendor = new Vendor(email, passwordEncoder.encode(request.vendorPassword()), request.vendorRealEmail(), stall);
         return vendorRepository.save(vendor);
     }
 
@@ -98,7 +110,7 @@ public class AdminAccountService {
         }
         if (request.realEmail() != null) vendor.setRealEmail(request.realEmail().isBlank() ? null : request.realEmail().trim());
         if (newPassword) {
-            if (request.password().length() < 6) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least 6 characters");
+            Passwords.requireValid(request.password());
             vendor.setPasswordHash(passwordEncoder.encode(request.password()));
         }
         return vendorRepository.save(vendor);
