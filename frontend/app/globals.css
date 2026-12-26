@@ -99,19 +99,20 @@
 [data-sliding] > button[aria-pressed="true"] { background-color: transparent; box-shadow: none; }
 .sliding-pill-moves { transition: transform .22s cubic-bezier(.3, .8, .3, 1), width .22s cubic-bezier(.3, .8, .3, 1); }
 
-/* Bottom sheets. */
+/* Bottom sheets. The entrance must not fill forwards (nor .reveal below):
+   a held `translate` would make a fixed Toast inside scroll with the sheet. */
 @keyframes sheet-up { from { translate: 0 100%; } }
 @keyframes sheet-down { to { translate: 0 100%; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
-.sheet-panel { animation: sheet-up .26s cubic-bezier(.2, .8, .3, 1) both; }
+.sheet-panel { animation: sheet-up .26s cubic-bezier(.2, .8, .3, 1); }
 .sheet-backdrop { animation: fade-in .26s ease-out both; }
 .sheet-closing .sheet-panel { animation: sheet-down .18s ease-in both; }
 .sheet-closing .sheet-backdrop { animation: fade-out .18s ease-in both; }
 
 /* A folded menu category opening. */
 @keyframes reveal { from { opacity: 0; translate: 0 -6px; } }
-.reveal { animation: reveal .2s ease-out both; }
+.reveal { animation: reveal .2s ease-out; }
 
 /* "That registered." */
 @keyframes pop { 40% { scale: 1.12; } }
