@@ -10,7 +10,7 @@ import { formatDeletionTime } from "../../lib/useAccountDeletion";
 // bold, then a line to make it sting. Scary and funny, but every item is
 // true and the delete button stays one tap away (no dark patterns).
 const LOSSES = [
-  ["Pre-ordering from every campus stall", "Oh no. Back to the lunch-rush queue with everyone else."],
+  ["Pre-ordering, at stalls that take pre-orders", "Oh no. Back to the lunch-rush queue with everyone else."],
   ["The comfort of skipping the line", "You'll be the one watching others stroll past, food in hand."],
   ["Live order status and the “Ready now!” moment", "Just hovering at the counter, guessing, like it's 2019."],
   ["Your whole order history", "Even your usual won't remember you."],

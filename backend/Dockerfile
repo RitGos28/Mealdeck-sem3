@@ -4,16 +4,22 @@
 FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /app
 
+# Where mvnw gets Maven itself; empty means Maven Central. CI sets it when
+# Central refuses (see .github/workflows/deploy.yml).
+ARG MVNW_REPOURL=
+
 # Maven wrapper + pom first, and resolve dependencies in their own layer:
 # a source-only change reuses this cached layer instead of re-downloading
 # every dependency.
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN ./mvnw -B -q dependency:go-offline
+# The cache mount keeps finished downloads when this step fails (see
+# frontend/Dockerfile). It isn't part of the image, so `package` needs it too.
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
 
 COPY src src
 # Tests run in CI, not in the image build.
-RUN ./mvnw -B -q package -DskipTests \
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests \
     && java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted
 
 # ---- runtime: JRE only, one image layer per Spring Boot jar layer ----

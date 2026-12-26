@@ -59,6 +59,10 @@
 }
 .receipt-toast { animation: receipt-in .45s cubic-bezier(.2, .9, .3, 1.1) both; }
 
+/* components/Toast.jsx slides up a little from the bottom. */
+@keyframes toast-in { from { transform: translateY(1rem); opacity: 0; } }
+.toast { animation: toast-in .25s ease-out; }
+
 /* The "New stamp!" card pops in with a slight overshoot, like a stamp
    coming down. The reduced-motion rule above cuts it to instant. */
 @keyframes stamp-in {

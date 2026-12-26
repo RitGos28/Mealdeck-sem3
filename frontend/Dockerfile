@@ -4,7 +4,10 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# The cache mount keeps what was downloaded even when this step fails, so on
+# a bad connection each deploy gets further instead of starting over.
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --prefer-offline --no-audit --no-fund --fetch-retries=5 --fetch-timeout=120000
 
 # ---- build ----
 FROM node:22-alpine AS build

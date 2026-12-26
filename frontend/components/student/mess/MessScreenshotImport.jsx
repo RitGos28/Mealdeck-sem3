@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api } from "../../../lib/api";
 import { DAY_NAMES, campusWeekday, mergeMeals, parseMessText } from "../../../lib/messScreenshot";
 import BagSheet from "../../BagSheet";
+import { useLoginToast } from "../../useLoginToast";
 
 // Reads MyCamu screenshots with OCR in the student's own browser (the image
 // is never uploaded), then hands each meal's dishes to the student to check
@@ -55,7 +55,7 @@ function toDrafts(found, meals) {
 }
 
 export default function MessScreenshotImport({ meals, user, onSaved }) {
-  const router = useRouter();
+  const [askToLogIn, loginToast] = useLoginToast();
   const input = useRef(null);
   const [phase, setPhase] = useState("idle"); // idle | reading | review | saving
   const [progress, setProgress] = useState({ at: 0, of: 0 });
@@ -98,7 +98,7 @@ export default function MessScreenshotImport({ meals, user, onSaved }) {
       try {
         await api(`/api/mess/today/${draft.meal}`, { method: "POST", body: { items: draft.text } });
       } catch (err) {
-        if (err.status === 401 || err.status === 403) { router.push("/login?next=/mess"); return; }
+        if (err.status === 401 || err.status === 403) { askToLogIn(); setPhase("review"); return; }
         problems.push(`${draft.label}: ${err.message}`);
       }
     }
@@ -170,6 +170,7 @@ export default function MessScreenshotImport({ meals, user, onSaved }) {
               {phase === "saving" ? "Adding…" : ticked === 0 ? "Nothing ticked to add" : `Add ${ticked} meal${ticked === 1 ? "" : "s"}`}
             </button>
           </div>
+          {loginToast}
         </BagSheet>
       )}
     </section>

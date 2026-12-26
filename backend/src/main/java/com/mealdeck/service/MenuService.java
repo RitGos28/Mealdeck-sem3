@@ -12,6 +12,7 @@ import com.mealdeck.repository.StudentRepository;
 import com.mealdeck.web.MenuItemRequests.CreateMenuItemRequest;
 import com.mealdeck.web.MenuItemRequests.UpdateMenuItemRequest;
 import com.mealdeck.web.MenuItemRequests.UpdateStallRequest;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -42,6 +43,7 @@ public class MenuService {
     private final com.mealdeck.repository.DishVoteRepository dishVoteRepository;
     private final com.mealdeck.repository.DealSwipeRepository dealSwipeRepository;
     private final com.mealdeck.repository.SoldOutEventRepository soldOutEventRepository;
+    private final com.mealdeck.repository.OrderRepository orderRepository;
 
     public MenuService(
             StallRepository stallRepository,
@@ -52,7 +54,9 @@ public class MenuService {
             ActivityLogService activityLog,
             com.mealdeck.repository.DishVoteRepository dishVoteRepository,
             com.mealdeck.repository.DealSwipeRepository dealSwipeRepository,
-            com.mealdeck.repository.SoldOutEventRepository soldOutEventRepository) {
+            com.mealdeck.repository.SoldOutEventRepository soldOutEventRepository,
+            com.mealdeck.repository.OrderRepository orderRepository) {
+        this.orderRepository = orderRepository;
         this.soldOutEventRepository = soldOutEventRepository;
         this.dishVoteRepository = dishVoteRepository;
         this.dealSwipeRepository = dealSwipeRepository;
@@ -76,7 +80,7 @@ public class MenuService {
     public void reportOutOfStock(Long menuItemId, Long studentId) {
         // Row lock until commit, so two students' votes are counted one
         // after the other and the third can't miss the second's.
-        MenuItem item = menuItemRepository.findByIdForUpdate(menuItemId)
+        MenuItem item = menuItemRepository.findByIdForUpdate(menuItemId).filter(dish -> !dish.isArchived())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No menu item " + menuItemId));
         Instant cutoff = Instant.now().minus(REPORT_COOLDOWN_HOURS, ChronoUnit.HOURS);
         if (reportRepository.existsByMenuItemIdAndStudentIdAndCreatedAtAfter(menuItemId, studentId, cutoff)) {
@@ -159,10 +163,28 @@ public class MenuService {
     @Transactional
     public MenuItem addItem(Long stallId, CreateMenuItemRequest request) {
         Stall stall = getStall(stallId);
-        MenuItem item = new MenuItem(stall, request.name(), request.price(), request.veg());
+        MenuItem item = new MenuItem(stall, cleanName(request.name()), requirePrice(request.price()), request.veg());
         item.setCategory(cleanCategory(request.category()));
         item.setChoices(MenuChoices.store(request.choices()));
         return menuItemRepository.save(item);
+    }
+
+    static final int MAX_NAME_LENGTH = 100;
+    static final BigDecimal MAX_PRICE = new BigDecimal("100000");
+
+    private static String cleanName(String name) {
+        String trimmed = name == null ? "" : name.strip();
+        if (trimmed.isEmpty() || trimmed.length() > MAX_NAME_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give the dish a name of at most " + MAX_NAME_LENGTH + " characters");
+        }
+        return trimmed;
+    }
+
+    private static BigDecimal requirePrice(BigDecimal price) {
+        if (price == null || price.signum() < 0 || price.compareTo(MAX_PRICE) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Price must be between 0 and " + MAX_PRICE);
+        }
+        return price;
     }
 
     static final int MAX_CATEGORY_LENGTH = 40;
@@ -184,10 +206,10 @@ public class MenuService {
     public MenuItem updateItem(Long stallId, Long itemId, UpdateMenuItemRequest request) {
         MenuItem item = requireItemOnStall(stallId, itemId);
         if (request.name() != null) {
-            item.setName(request.name());
+            item.setName(cleanName(request.name()));
         }
         if (request.price() != null) {
-            item.setPrice(request.price());
+            item.setPrice(requirePrice(request.price()));
         }
         if (request.veg() != null) {
             item.setVeg(request.veg());
@@ -226,20 +248,33 @@ public class MenuService {
 
     @Transactional
     public void deleteItem(Long stallId, Long itemId) {
-        MenuItem item = requireItemOnStall(stallId, itemId);
+        removeDish(requireItemOnStall(stallId, itemId));
+    }
+
+    /** Takes a dish off the menu for good, with its reports, votes, Deal
+     * swipes and sold-out times. A dish on past orders is archived rather
+     * than deleted, so those orders keep its name. */
+    @Transactional
+    public void removeDish(MenuItem item) {
+        reportRepository.deleteByMenuItemId(item.getId());
         dishVoteRepository.deleteByMenuItemId(item.getId());
         dealSwipeRepository.deleteByMenuItemId(item.getId());
         soldOutEventRepository.deleteByMenuItemId(item.getId());
-        menuItemRepository.delete(item);
+        if (orderRepository.anyWithMenuItem(item.getId())) {
+            item.archive();
+            menuItemRepository.save(item);
+        } else {
+            menuItemRepository.delete(item);
+        }
     }
 
     /** Every vendor/admin mutation to one item goes through here first, so
      * "can this caller touch this item" is checked in exactly one place. */
     private MenuItem requireItemOnStall(Long stallId, Long itemId) {
-        MenuItem item = menuItemRepository.findById(itemId)
+        MenuItem item = menuItemRepository.findById(itemId).filter(dish -> !dish.isArchived())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No menu item " + itemId));
         if (!item.getStall().getId().equals(stallId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "That item belongs to another stall");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That item belongs to another stall");
         }
         return item;
     }

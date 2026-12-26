@@ -20,6 +20,8 @@ import org.hibernate.type.SqlTypes;
 @Entity
 public class ActivityLog {
 
+    public static final int MAX_MESSAGE = 500;
+
     public enum Type {
         ACCOUNT_CREATED,
         OUT_OF_STOCK_REPORTED,
@@ -54,7 +56,7 @@ public class ActivityLog {
     private Long subjectId;
 
     /** The rest of the sentence after "Student #12", e.g. "created an account". */
-    @Column(nullable = false, length = 500)
+    @Column(nullable = false, length = MAX_MESSAGE)
     private String message;
 
     protected ActivityLog() {

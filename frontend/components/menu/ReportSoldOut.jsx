@@ -3,11 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "../../lib/api";
+import { useLoginToast } from "../useLoginToast";
 
 // "Report out of stock" for one menu item. Reporting needs a student login.
 // onReported: demo mode has no backend, so the caller marks it sold out.
 export default function ReportSoldOut({ item, demoMode, onReported, className = "" }) {
   const router = useRouter();
+  const [askToLogIn, loginToast] = useLoginToast();
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [message, setMessage] = useState(null);
 
@@ -26,7 +29,8 @@ export default function ReportSoldOut({ item, demoMode, onReported, className = 
       router.refresh();
     } catch (err) {
       if (err.status === 401 || err.status === 403) {
-        router.push("/login?next=/");
+        setNeedsLogin(true);
+        askToLogIn();
         return;
       }
       setMessage(err.message);
@@ -41,6 +45,9 @@ export default function ReportSoldOut({ item, demoMode, onReported, className = 
         {reporting ? "Reporting…" : "Report out of stock"}
       </button>
       {message && <p className="pop mt-0.5 w-full text-xs text-muted" role="status">{message}</p>}
+      {/* Only once it's needed: a menu has a hundred of these. Its clicks
+          mustn't reach the row, which would open the dish. */}
+      {needsLogin && <div onClick={(event) => event.stopPropagation()}>{loginToast}</div>}
     </>
   );
 }

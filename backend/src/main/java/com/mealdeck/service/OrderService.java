@@ -27,6 +27,7 @@ import java.util.TreeSet;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -35,6 +36,9 @@ public class OrderService {
 
     /** How long a READY order waits to be collected before it's a no-show. */
     public static final Duration NO_SHOW_AFTER = Duration.ofMinutes(15);
+
+    static final int MAX_QUANTITY = 50;
+    static final int MAX_LINES = 50;
 
     private final OrderRepository orderRepository;
     private final MenuItemRepository menuItemRepository;
@@ -79,11 +83,19 @@ public class OrderService {
     /** A cart can hold items from several stalls; each vendor must only ever
      * see their own orders, so checkout splits the cart into one Order per
      * stall here and returns all of them together for one confirmation.
-     * Each stall's order gets its own pickup slot, from pickupTimes. */
-    @Transactional
+     * Each stall's order gets its own pickup slot, from pickupTimes.
+     *
+     * READ_COMMITTED because MySQL's default (REPEATABLE READ) fixes what a
+     * transaction can see at its first read, before it waits for the stall
+     * lock: requireRoomInSlot would then count without the order that just
+     * committed, and overbook the slot. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<Order> checkout(Long studentId, CreateOrderRequest request) {
         if (request.items() == null || request.items().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart is empty");
+        }
+        if (request.items().size() > MAX_LINES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can order at most " + MAX_LINES + " different dishes at a time");
         }
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Log in as a student to order"));
@@ -96,11 +108,20 @@ public class OrderService {
         String hostelRoom = cleanRoom(request.hostelRoom());
         Map<Long, Order> ordersByStall = new LinkedHashMap<>();
         for (OrderItemRequest line : request.items()) {
+            if (line == null || line.menuItemId() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Something in your bag is missing its dish. Empty the bag and add it again");
+            }
+            if (line.quantity() > MAX_QUANTITY) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You can order at most " + MAX_QUANTITY + " of one dish at a time");
+            }
             if (line.quantity() <= 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity must be positive");
             }
             MenuItem item = menuItemRepository.findById(line.menuItemId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No menu item " + line.menuItemId()));
+            if (item.isArchived()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, item.getName() + " is no longer on the menu");
+            }
             if (!item.isAvailable()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, item.getName() + " is out of stock");
             }
@@ -216,7 +237,7 @@ public class OrderService {
     public Order advanceStatus(Long stallId, Long orderId, OrderStatus next) {
         Order order = getOrder(orderId);
         if (!order.getStall().getId().equals(stallId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "That order belongs to another stall");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That order belongs to another stall");
         }
         if (!order.getStatus().canTransitionTo(next)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,

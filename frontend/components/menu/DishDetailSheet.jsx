@@ -91,7 +91,7 @@ export default function DishDetailSheet({ dish, stall, user, cheaper = [], demoM
             {stall.name} isn&apos;t taking pre-orders yet
           </button>
           <p className="mt-2 text-center text-xs text-muted">Order at the counter for now.</p>
-          <PreorderAsk stall={stall} className="mt-3 flex flex-col items-center text-center" />
+          <PreorderAsk stall={stall} user={user} className="mt-3 flex flex-col items-center text-center" />
         </div>
       </div>
     </BagSheet>

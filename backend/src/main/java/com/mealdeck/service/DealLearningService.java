@@ -12,7 +12,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -45,8 +44,11 @@ public class DealLearningService {
     private final StudentRepository studentRepository;
     private final Clock clock;
 
+    // Both guarded by `this`, and by nothing else: a second lock (a
+    // ConcurrentHashMap's own) once let rebuild() and personalModel() take
+    // the two in opposite orders and wait on each other forever.
     private DealModel shared = new DealModel();
-    private final Map<Long, DealModel> personal = new ConcurrentHashMap<>();
+    private final Map<Long, DealModel> personal = new HashMap<>();
 
     public DealLearningService(DealSwipeRepository swipeRepository, MenuItemRepository menuItemRepository,
             StudentRepository studentRepository, Clock clock) {
@@ -145,20 +147,22 @@ public class DealLearningService {
             swipeRepository.flush();
             rebuild();
         }
-        personal.remove(studentId);
+        synchronized (this) {
+            personal.remove(studentId);
+        }
     }
 
     /** The student's personal model, replayed from their stored swipes the
      * first time it's needed (after a restart). */
-    private DealModel personalModel(Long studentId) {
-        return personal.computeIfAbsent(studentId, id -> {
-            DealModel model = new DealModel();
-            synchronized (this) {
-                for (DealSwipe swipe : swipeRepository.findByStudentForTraining(id)) {
-                    model.learn(swipe.getMenuItem(), swipe.isKept(), shared.logit(swipe.getMenuItem()));
-                }
+    private synchronized DealModel personalModel(Long studentId) {
+        DealModel model = personal.get(studentId);
+        if (model == null) {
+            model = new DealModel();
+            for (DealSwipe swipe : swipeRepository.findByStudentForTraining(studentId)) {
+                model.learn(swipe.getMenuItem(), swipe.isKept(), shared.logit(swipe.getMenuItem()));
             }
-            return model;
-        });
+            personal.put(studentId, model);
+        }
+        return model;
     }
 }

@@ -54,6 +54,10 @@ services:
       ACCOUNT_DELETION_PROTECTED: ${ACCOUNT_DELETION_PROTECTED:-student@bennett.edu.in}
       # Your own test logins, left out of the admin Overview's pitch numbers.
       PITCH_TEST_ACCOUNTS: ${PITCH_TEST_ACCOUNTS:-}
+      # Passed on only when the env file sets them; without a value here the
+      # backend keeps its own defaults. See .env.example.
+      ABUSE_SECRET:
+      WS_ALLOWED_ORIGINS:
       MEALDECK_UPLOAD_DIR: /app/uploads
       # One JSON object per log line (Elastic Common Schema), so logs can be
       # searched by level, logger or message. Set here, not in
