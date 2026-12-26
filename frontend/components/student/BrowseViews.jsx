@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useQueueLength } from "../menu/MenuSection";
 import { stallWaits, useStore } from "../../lib/dishSignals";
 import ArrowGroup from "../ArrowGroup";
+import SlidingPill from "../SlidingPill";
 import { initials } from "./OrderAgain";
 import { CRAVINGS, cravingDishes, cravingSummary, stallStatus, stallTint, topCategories } from "./browse";
 
@@ -30,7 +31,8 @@ export function ViewSwitch({ view, onChange }) {
     <button type="button" aria-pressed={view === id} onClick={() => onChange(id)} className={`h-10 flex-1 rounded-full text-sm transition-colors ${view === id ? "bg-white font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "font-medium text-muted hover:text-ink"}`}>{label}</button>
   );
   return (
-    <div role="group" aria-label="Browse by" className="flex rounded-full bg-[#F0F3EF] p-[3px] lg:max-w-sm">
+    <div role="group" aria-label="Browse by" className="relative flex rounded-full bg-[#F0F3EF] p-[3px] lg:max-w-sm">
+      <SlidingPill />
       {option("stall", "By stall")}
       {option("craving", "By craving")}
     </div>
@@ -55,8 +57,8 @@ function StallRow({ stall, demoMode, onOpen }) {
   const waitText = status.live && wait ? `about ${Math.round(wait.minutes)} min for a new order${wait.simulated ? " (demo estimate)" : ""}` : null;
   const tags = topCategories(stall);
   return (
-    <li>
-      <a href={`/?stall=${stall.id}`} onClick={(event) => { event.preventDefault(); onOpen(stall.id); }} className="flex items-center gap-3.5 rounded-2xl border border-line p-3 transition-colors hover:border-field hover:bg-[#F6F8F5]">
+    <li className="h-full">
+      <a href={`/?stall=${stall.id}`} onClick={(event) => { event.preventDefault(); onOpen(stall.id); }} className="press flex h-full items-center gap-3.5 rounded-2xl border border-line p-3 hover:border-field hover:bg-[#F6F8F5]">
         <StallTile stall={stall} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
@@ -88,7 +90,7 @@ export function CravingGrid({ stalls, demoMode, onOpen }) {
       <ArrowGroup className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 lg:gap-3">
         {cravings.map(({ craving, summary }) => (
           <li key={craving.id}>
-            <a href={`/?craving=${craving.id}`} onClick={(event) => { event.preventDefault(); onOpen(craving.id); }} className="flex h-[76px] flex-col justify-end rounded-2xl px-3 py-2.5 transition-[filter] hover:brightness-[.97]" style={{ background: craving.tint }}>
+            <a href={`/?craving=${craving.id}`} onClick={(event) => { event.preventDefault(); onOpen(craving.id); }} className="flex h-[76px] flex-col justify-end rounded-2xl px-3 py-2.5 transition-[filter,scale] hover:brightness-[.97] active:scale-[.97]" style={{ background: craving.tint }}>
               <span className="font-serif text-lg leading-tight text-ink">{craving.name}</span>
               <span className="text-xs text-muted">{summary}</span>
             </a>

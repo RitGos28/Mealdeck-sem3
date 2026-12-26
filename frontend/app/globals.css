@@ -33,7 +33,7 @@
   button, a, input, textarea, select, summary { @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3d7b50]; }
 
   @media (prefers-reduced-motion: reduce) {
-    *, ::before, ::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    *, ::before, ::after { scroll-behavior: auto !important; transition-duration: .01ms !important; transition-delay: 0s !important; animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
   }
 }
 
@@ -80,3 +80,55 @@
 @media (prefers-reduced-motion: reduce) {
   .deletion-pulse { animation: none !important; }
 }
+
+/* Motion. Everything here animates transform, scale, translate or opacity
+   only (cheap on low-end phones), and the reduced-motion rule above cuts it
+   to instant. `scale` and `translate` are used so they don't fight an
+   element's own transform. */
+
+/* Buttons and rows give a little under the finger. */
+.press { transition: scale .1s ease-out, color .15s, background-color .15s, border-color .15s; }
+.press:active:not(:disabled) { scale: .97; }
+
+/* Toggle highlight (components/SlidingPill.jsx). */
+[data-sliding] > button { position: relative; }
+[data-sliding] > button[aria-pressed="true"] { background-color: transparent; box-shadow: none; }
+.sliding-pill-moves { transition: transform .22s cubic-bezier(.3, .8, .3, 1), width .22s cubic-bezier(.3, .8, .3, 1); }
+
+/* Bottom sheets. */
+@keyframes sheet-up { from { translate: 0 100%; } }
+@keyframes sheet-down { to { translate: 0 100%; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+.sheet-panel { animation: sheet-up .26s cubic-bezier(.2, .8, .3, 1) both; }
+.sheet-backdrop { animation: fade-in .26s ease-out both; }
+.sheet-closing .sheet-panel { animation: sheet-down .18s ease-in both; }
+.sheet-closing .sheet-backdrop { animation: fade-out .18s ease-in both; }
+
+/* A folded menu category opening. */
+@keyframes reveal { from { opacity: 0; translate: 0 -6px; } }
+.reveal { animation: reveal .2s ease-out both; }
+
+/* "That registered." */
+@keyframes pop { 40% { scale: 1.12; } }
+.pop { animation: pop .3s ease-out; }
+
+/* Deal me a dish. */
+@keyframes deal-in { from { translate: 0 -48px; opacity: 0; } }
+@keyframes return-left { from { translate: -110% 0; rotate: -18deg; opacity: 0; } }
+@keyframes return-right { from { translate: 110% 0; rotate: 18deg; opacity: 0; } }
+@keyframes fan-out { from { translate: var(--fan-from) 0; } }
+.deal-in { animation: deal-in .32s cubic-bezier(.2, .8, .3, 1.15) both; }
+.return-left { animation: return-left .28s ease-out both; }
+.return-right { animation: return-right .28s ease-out both; }
+.fan-card { animation: fan-out .4s cubic-bezier(.2, .8, .3, 1.2) both; }
+
+/* The little hand on the "Can't decide?" card spreads when you touch it. */
+.mini-card { transition: translate .18s ease-out; }
+.deal-entry:hover .mini-card, .deal-entry:active .mini-card { translate: var(--spread) -2px; }
+
+/* Passport: bars fill on arrival, and a new stamp comes down on the card. */
+@keyframes bar-fill { from { scale: 0 1; } }
+.bar-fill { transform-origin: left; animation: bar-fill .6s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes stamp-drop { from { scale: 1.4; opacity: 0; } 60% { scale: .95; opacity: 1; } }
+.stamp-drop { animation: stamp-drop .4s .2s ease-in both; }

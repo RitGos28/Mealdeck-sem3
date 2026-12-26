@@ -80,10 +80,10 @@ export default function StudentShell({ active, band, bandAside, bag, wide = fals
       </main>
 
       {showBag && (
-        <button type="button" onClick={bag.onOpen} className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex h-14 items-center gap-2.5 rounded-full bg-deck pr-5 pl-4 text-[15px] font-semibold text-white shadow-[0_12px_28px_-10px_rgba(20,60,38,.6)] hover:bg-deck-hover lg:hidden" aria-label={`View bag, ${bag.count} item${bag.count === 1 ? "" : "s"}, ₹${bag.total}`}>
+        <button type="button" onClick={bag.onOpen} className="press fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex h-14 items-center gap-2.5 rounded-full bg-deck pr-5 pl-4 text-[15px] font-semibold text-white shadow-[0_12px_28px_-10px_rgba(20,60,38,.6)] hover:bg-deck-hover lg:hidden" aria-label={`View bag, ${bag.count} item${bag.count === 1 ? "" : "s"}, ₹${bag.total}`}>
           <span className="relative flex">
             <BagIcon />
-            <span className="absolute -top-2 -right-2.5 flex size-5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-deck">{bag.count}</span>
+            <span key={bag.count} className="pop absolute -top-2 -right-2.5 flex size-5 items-center justify-center rounded-full bg-white text-[11px] font-bold text-deck">{bag.count}</span>
           </span>
           ₹{bag.total}
         </button>

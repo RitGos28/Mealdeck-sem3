@@ -4,13 +4,14 @@ import BagSheet from "../BagSheet";
 import { VegDot } from "./MenuItemCard";
 import PreorderAsk from "../student/PreorderAsk";
 import { VoteButtons } from "./DishVotes";
+import ReportSoldOut from "./ReportSoldOut";
 
 // Every size and option of a dish, read-only, for a stall that isn't taking
 // pre-orders on MealDeck yet: the student can see all the varieties and
 // prices, and the button says why it can't be added.
 // cheaper: [{ item, stall, saving }] from lib/similarDishes, shown as
 // "Similar, for less"; onOpenStall(id) jumps to that stall's menu.
-export default function DishDetailSheet({ dish, stall, user, cheaper = [], onOpenStall, onClose }) {
+export default function DishDetailSheet({ dish, stall, user, cheaper = [], demoMode, onOpenStall, onClose }) {
   const vegKinds = [...new Set(dish.items.map((item) => item.veg))];
   // Choices can differ by size, so show each group once (name and options).
   const groups = [];
@@ -42,6 +43,12 @@ export default function DishDetailSheet({ dish, stall, user, cheaper = [], onOpe
               </li>
             ))}
           </ul>
+          {/* Sizes are reported by the stall instead: a size group spans several items. */}
+          {!sized && dish.variants[0].item.available !== false && (
+            <div className="flex flex-wrap items-center">
+              <ReportSoldOut item={dish.variants[0].item} demoMode={demoMode} className="min-h-11 text-left" />
+            </div>
+          )}
         </section>
 
         {/* Votes are per size (each is its own menu item); the first size

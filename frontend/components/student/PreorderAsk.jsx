@@ -14,6 +14,7 @@ export default function PreorderAsk({ stall, className = "" }) {
   const [state, setState] = useState("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [justAsked, setJustAsked] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -36,6 +37,7 @@ export default function PreorderAsk({ stall, className = "" }) {
     try {
       await api(`/api/preorder-requests/${stall.id}`, { method: state === "asked" ? "DELETE" : "PUT" });
       setState(state === "asked" ? "none" : "asked");
+      setJustAsked(state !== "asked");
     } catch (err) {
       setMessage(err.message);
     } finally {
@@ -51,7 +53,7 @@ export default function PreorderAsk({ stall, className = "" }) {
         onClick={toggle}
         disabled={busy}
         aria-pressed={asked}
-        className={`flex min-h-11 items-center rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${asked ? "bg-mint text-mint-ink hover:bg-[#D8E8DC]" : "border border-deck text-deck hover:bg-mint"}`}
+        className={`press flex min-h-11 items-center rounded-full px-4 text-sm font-semibold disabled:opacity-60 ${justAsked ? "pop " : ""}${asked ? "bg-mint text-mint-ink hover:bg-[#D8E8DC]" : "border border-deck text-deck hover:bg-mint"}`}
       >
         {asked ? "✓ You asked for pre-orders here · undo" : state === "loggedOut" ? "Want to pre-order here? Log in to say so" : "Want to pre-order here?"}
       </button>
