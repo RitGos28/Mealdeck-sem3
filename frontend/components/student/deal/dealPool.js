@@ -88,5 +88,6 @@ export function filterSummary(filters) {
   if (filters.under150) parts.push("under ₹150");
   parts.push(filters.kind === "both" ? "food & drinks" : filters.kind);
   if (filters.includeClosed) parts.push("incl. closed stalls");
-  return parts.join(" · ");
+  const summary = parts.join(" · ");
+  return summary.charAt(0).toUpperCase() + summary.slice(1);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import SlidingPill from "./SlidingPill";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import MenuSection from "./menu/MenuSection";
@@ -149,7 +150,8 @@ function greeting() {
 function VegToggle({ vegOnly, onChange }) {
   const option = (active) => `h-10 rounded-full px-4 text-[13px] transition-colors focus-visible:outline-white ${active ? "bg-white font-semibold text-deck" : "font-medium text-on-deck hover:text-white"}`;
   return (
-    <div role="group" aria-label="Diet" className="flex rounded-full bg-white/12 p-0.5">
+    <div role="group" aria-label="Diet" className="relative flex rounded-full bg-white/12 p-0.5">
+      <SlidingPill className="bg-white" />
       <button type="button" aria-pressed={!vegOnly} onClick={() => onChange(false)} className={option(!vegOnly)}>All</button>
       <button type="button" aria-pressed={vegOnly} onClick={() => onChange(true)} className={option(vegOnly)}>Veg</button>
     </div>
@@ -199,7 +201,7 @@ function openLine(openCount, ordersOpen) {
 
 // greetingIsTitle: a stall or craving page has its own <h1>, so there the
 // greeting is plain text.
-function SidePanel({ greetingIsTitle, greetingText, stalls, menuStalls, demoMode, openCount, ordersOpen, search, onSearch, searchPlaceholder, diet, onDiet, kind, onKind, sort, onSort, activeStallId, onOpenStall }) {
+function SidePanel({ greetingIsTitle, greetingText, stalls, menuStalls, demoMode, openCount, ordersOpen, search, onSearch, searchPlaceholder, diet, onDiet, kind, onKind, sort, onSort, activeStallId, onOpenStall, showFilters }) {
   const Greeting = greetingIsTitle ? "h1" : "p";
   return (
     <aside aria-label="Filters" className="sticky top-5 max-h-[calc(100vh-2.5rem)] space-y-5 overflow-y-auto rounded-2xl bg-[#F4F6F3] p-4 text-[13px]">
@@ -216,9 +218,14 @@ function SidePanel({ greetingIsTitle, greetingText, stalls, menuStalls, demoMode
           <p className="mt-2 text-xs text-muted">We pre-select this time at checkout.</p>
         </div>
       )}
-      <ChoiceList label="Show" options={KINDS} value={kind} onChange={onKind} />
-      <ChoiceList label="Diet" options={DIETS} value={diet} onChange={onDiet} />
-      <ChoiceList label="Sort by" options={SORTS} value={sort} onChange={onSort} />
+      {/* The deal has its own filters, so these would do nothing there. */}
+      {showFilters && (
+        <>
+          <ChoiceList label="Show" options={KINDS} value={kind} onChange={onKind} />
+          <ChoiceList label="Diet" options={DIETS} value={diet} onChange={onDiet} />
+          <ChoiceList label="Sort by" options={SORTS} value={sort} onChange={onSort} />
+        </>
+      )}
       <StallNav stalls={menuStalls} demoMode={demoMode} activeId={activeStallId} onOpen={onOpenStall} />
     </aside>
   );
@@ -560,14 +567,15 @@ export default function MenuExperience({ stalls, demoMode }) {
   const showsFilters = view === "stall" || (view === "home" && query);
   const filterRow = !isDesktop && showsFilters && (
     <div className="flex items-center justify-between gap-3">
-      <div role="group" aria-label="Show" className="flex rounded-full bg-[#F0F3EF] p-0.5">
+      <div role="group" aria-label="Show" className="relative flex rounded-full bg-[#F0F3EF] p-0.5">
+        <SlidingPill />
         {KINDS.map(([id, text]) => (
           <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)} className={`h-9 rounded-full px-3 text-[13px] transition-colors ${kind === id ? "bg-white font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "font-medium text-muted hover:text-ink"}`}>{id === "all" ? "All" : text}</button>
         ))}
       </div>
-      <label className="flex items-center gap-2 text-sm text-muted">
+      <label className="flex min-w-0 items-center justify-end gap-2 text-sm text-muted">
         <span className="sr-only">Sort</span>
-        <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-10 rounded-full border border-field bg-white px-3 text-sm font-semibold text-ink outline-none focus:border-deck">
+        <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-10 w-full min-w-0 rounded-full border border-transparent bg-[#F0F3EF] px-3 text-[13px] font-semibold text-ink focus:border-deck">
           {SORTS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
         </select>
       </label>
@@ -599,10 +607,10 @@ export default function MenuExperience({ stalls, demoMode }) {
           {!isDesktop && <StallTabs stalls={menuStalls} activeId={activeStall.id} onOpen={openStall} />}
           {desktopHeading}
           {activeStall.listingOnly && (
-            <p className="rounded-2xl bg-[#F0F2EF] px-4 py-3 text-sm text-ink">
+            <div className="rounded-2xl bg-[#F0F2EF] px-4 py-3 text-sm text-ink">
               <strong>{activeStall.name} isn&apos;t taking pre-orders on MealDeck yet.</strong> Here&apos;s the menu so you can decide; order at the counter for now.
               {!demoMode && <PreorderAsk key={activeStall.id} stall={activeStall} user={user} className="mt-3" />}
-            </p>
+            </div>
           )}
           {filterRow}
           {stallMenu.items.length > 0
@@ -672,7 +680,7 @@ export default function MenuExperience({ stalls, demoMode }) {
         ) : (
           <>
             <DealEntry stalls={menuStalls} demoMode={demoMode} onOpen={openDeal} />
-            <button type="button" onClick={openCombos} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-left hover:bg-[#F6F8F5]">
+            <button type="button" onClick={openCombos} className="press flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-left hover:bg-[#F6F8F5]">
               <span><span className="block font-serif text-lg leading-tight">Combos &amp; meals</span><span className="block text-[13px] text-muted">Mini meals, thalis and combos from every stall, cheapest first</span></span>
               <span aria-hidden="true" className="text-xl text-muted">›</span>
             </button>
@@ -704,7 +712,7 @@ export default function MenuExperience({ stalls, demoMode }) {
           <div className={`mx-auto max-w-3xl lg:grid lg:max-w-none lg:gap-7 xl:gap-8 ${ordersOpen ? "lg:grid-cols-[220px_minmax(0,1fr)_280px] xl:grid-cols-[230px_minmax(0,1fr)_300px]" : "lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)]"}`}>
             {isDesktop && (
               <div className="hidden lg:block">
-                <SidePanel greetingIsTitle={!heading && view !== "deal"} greetingText={greetingFor(user)} stalls={stalls} menuStalls={menuStalls} demoMode={demoMode} openCount={openCount} ordersOpen={ordersOpen} search={search} onSearch={setSearch} searchPlaceholder={searchPlaceholder} diet={diet} onDiet={changeDiet} kind={kind} onKind={setKind} sort={sort} onSort={setSort} activeStallId={activeStall?.id} onOpenStall={openStall} />
+                <SidePanel showFilters={view !== "deal"} greetingIsTitle={!heading && view !== "deal"} greetingText={greetingFor(user)} stalls={stalls} menuStalls={menuStalls} demoMode={demoMode} openCount={openCount} ordersOpen={ordersOpen} search={search} onSearch={setSearch} searchPlaceholder={searchPlaceholder} diet={diet} onDiet={changeDiet} kind={kind} onKind={setKind} sort={sort} onSort={setSort} activeStallId={activeStall?.id} onOpenStall={openStall} />
               </div>
             )}
             <div className="min-w-0 space-y-6">
@@ -736,6 +744,7 @@ export default function MenuExperience({ stalls, demoMode }) {
               dish={viewing.dish}
               stall={viewing.stall}
               user={user}
+              demoMode={demoMode}
               cheaper={similarForLess(dishIndex, dishEntries, viewing.dish.variants[0].item, viewing.stall)}
               onOpenStall={(id) => { setViewing(null); openStall(id); }}
               onClose={() => setViewing(null)}

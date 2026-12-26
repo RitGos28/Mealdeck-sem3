@@ -54,7 +54,7 @@ export default function PassportPage({ stallId }) {
         <p className="mt-1 text-sm text-on-deck">{ready ? `${passport.triedCount} of ${passport.total} campus dishes tried` : "Every dish you pick up gets a stamp"}</p>
         {ready && (
           <>
-            <span aria-hidden="true" className="mt-3 block h-2 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-white" style={{ width: `${Math.max(2, Math.round((passport.triedCount / Math.max(1, passport.total)) * 100))}%` }} /></span>
+            <span aria-hidden="true" className="mt-3 block h-2 overflow-hidden rounded-full bg-white/20"><span className="bar-fill block h-full rounded-full bg-white" style={{ width: `${Math.max(2, Math.round((passport.triedCount / Math.max(1, passport.total)) * 100))}%` }} /></span>
             <div className="mt-3 flex flex-wrap gap-2">
               <Chip>{passport.newThisMonth} new this month</Chip>
               <Chip>{passport.stallsStamped} of {passport.perStall.length} stalls stamped</Chip>

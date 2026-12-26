@@ -156,7 +156,7 @@ export default function MenuSection({ stall, demoMode, cart, onAddToCart, onChan
             ) : (
               <h3 className="mt-3 mb-1 text-xs font-semibold tracking-[.04em] text-muted uppercase lg:mt-0 lg:mb-1.5 lg:text-[11px]">{label} <span className="font-normal normal-case">· {groupDishes(group.items).length}</span></h3>
             )}
-            {groupOpen && <ItemRow stall={stall} items={group.items} demoMode={demoMode} cart={cart} onAddToCart={onAddToCart} onChangeQuantity={onChangeQuantity} onView={onView} />}
+            {groupOpen && <div className={foldable ? "reveal" : undefined}><ItemRow stall={stall} items={group.items} demoMode={demoMode} cart={cart} onAddToCart={onAddToCart} onChangeQuantity={onChangeQuantity} onView={onView} /></div>}
           </div>
         );
       }) : <ItemRow stall={stall} items={stall.items} demoMode={demoMode} cart={cart} onAddToCart={onAddToCart} onChangeQuantity={onChangeQuantity} onView={onView} />)}

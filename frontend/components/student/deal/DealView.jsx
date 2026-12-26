@@ -7,6 +7,8 @@ import MenuItemCard from "../../menu/MenuItemCard";
 import { bagCount, dishFor } from "../../../lib/menuDishes";
 import { initials } from "../OrderAgain";
 import { BackLink } from "../BrowseViews";
+import SlidingPill from "../../SlidingPill";
+import { buzz, reducedMotion } from "../../../lib/motion";
 import { dealable, stallStatus, stallTint } from "../browse";
 import { DEFAULT_FILTERS, HAND_SIZE, dealHand, dealPool, filterSummary, mayBeClosed } from "./dealPool";
 
@@ -32,10 +34,6 @@ function write(storage, key, value) {
   }
 }
 
-function reducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 // The game's state. The dealt hand is kept for this tab (by ids, matched
 // back to the live menu), so going to the bag or the login page and coming
 // back doesn't lose it; the filters are remembered on this device.
@@ -45,6 +43,7 @@ export function useDeal(stalls, demoMode, vegDefault = false, learning = false) 
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [dealing, setDealing] = useState(false);
   const [model, setModel] = useState(null); // { personal, swipesLearned } from the last deal
+  const [returning, setReturning] = useState(null); // "left" | "right" after an undo
   // A veg-only account starts with "Veg only" on, unless this device already
   // remembers filters the student chose.
   const hasStoredFilters = useRef(false);
@@ -104,6 +103,7 @@ export function useDeal(stalls, demoMode, vegDefault = false, learning = false) 
     }
     const dealt = dealHand(pool, HAND_SIZE, scores);
     setDealing(false);
+    setReturning(null);
     update({ phase: dealt.length ? "dealing" : "setup", hand: dealt.map(({ item }) => item.id), index: 0, kept: [], history: [], sent: 0 });
   }
 
@@ -121,6 +121,8 @@ export function useDeal(stalls, demoMode, vegDefault = false, learning = false) 
   function decide(keep) {
     const current = hand[saved.index];
     if (!current) return;
+    if (keep) buzz();
+    setReturning(null);
     const index = saved.index + 1;
     const next = {
       ...saved,
@@ -138,6 +140,7 @@ export function useDeal(stalls, demoMode, vegDefault = false, learning = false) 
     if (saved.index === 0 || saved.index <= (saved.sent ?? 0)) return;
     const last = saved.history.at(-1);
     const previous = hand[saved.index - 1];
+    setReturning(last?.keep ? "right" : "left");
     update({
       ...saved,
       phase: "dealing",
@@ -153,7 +156,7 @@ export function useDeal(stalls, demoMode, vegDefault = false, learning = false) 
     canUndo: saved.index > (saved.sent ?? 0),
     current: hand[saved.index] ?? null,
     upcoming: hand.slice(saved.index + 1, saved.index + 3),
-    start, decide, undo, dealing, model, learning, demoMode,
+    start, decide, undo, returning, dealing, model, learning, demoMode,
     showHand: () => update(teach({ ...saved, phase: "hand" })),
     resume: () => update({ ...saved, phase: saved.index < hand.length ? "dealing" : "hand" }),
     reset: () => update({ phase: "setup", hand: [], index: 0, kept: [], history: [] }),
@@ -179,7 +182,7 @@ function Corner({ item, flip = false }) {
 }
 
 // One playing-card dish. Drag it right to keep, left to skip.
-function DishCard({ entry, demoMode, onDecide }) {
+function DishCard({ entry, demoMode, onDecide, onLeave, entrance = "" }) {
   const { item, stall } = entry;
   const status = stallStatus(stall, demoMode);
   const [drag, setDrag] = useState(0);
@@ -193,6 +196,7 @@ function DishCard({ entry, demoMode, onDecide }) {
       return;
     }
     setLeaving(keep ? 1 : -1);
+    onLeave();
     setTimeout(() => onDecide(keep), 220);
   }
 
@@ -216,7 +220,9 @@ function DishCard({ entry, demoMode, onDecide }) {
   }
 
   const x = leaving ? leaving * 520 : drag;
-  const hint = leaving || (Math.abs(drag) > 40 ? Math.sign(drag) : 0);
+  const hint = leaving || Math.sign(drag);
+  // The label fades in with the drag, reaching full as the card would go.
+  const hintOpacity = leaving ? 1 : Math.min(1, Math.max(0, (Math.abs(drag) - 16) / 74));
 
   return (
     <article
@@ -225,8 +231,8 @@ function DishCard({ entry, demoMode, onDecide }) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      style={{ transform: `translateX(${x}px) rotate(${x / 18}deg)`, transition: dragging ? "none" : "transform .22s ease-out" }}
-      className="absolute inset-x-0 top-0 mx-auto flex h-[clamp(260px,calc(100svh-322px),420px)] w-full max-w-[300px] cursor-grab touch-pan-y flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-[0_22px_40px_-18px_rgba(20,60,38,.55)] select-none active:cursor-grabbing"
+      style={{ transform: `translateX(${x}px) rotate(${x / 18}deg)`, transition: dragging ? "none" : leaving ? "transform .22s ease-in" : "transform .4s cubic-bezier(.3, 1.6, .5, 1)" }}
+      className={`${entrance} absolute inset-x-0 top-0 mx-auto flex h-[clamp(260px,calc(100svh-322px),420px)] w-full max-w-[300px] cursor-grab touch-pan-y flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-[0_22px_40px_-18px_rgba(20,60,38,.55)] select-none active:cursor-grabbing`}
     >
       <Corner item={item} />
       <Corner item={item} flip />
@@ -241,7 +247,7 @@ function DishCard({ entry, demoMode, onDecide }) {
         <p className="mt-2 text-[13px] text-muted">{mayBeClosed(stall, demoMode) ? "May be closed right now" : status.listing ? "Menu only · order at the counter" : status.label}</p>
       </div>
       {hint !== 0 && (
-        <span aria-hidden="true" className={`absolute top-6 rounded-lg border-2 px-2 py-0.5 text-sm font-bold tracking-[.08em] uppercase ${hint > 0 ? "left-1/2 -translate-x-1/2 border-deck text-deck" : "left-1/2 -translate-x-1/2 border-danger text-danger"}`}>
+        <span aria-hidden="true" style={{ opacity: hintOpacity }} className={`absolute top-6 rounded-lg border-2 bg-white px-2 py-0.5 text-sm font-bold tracking-[.08em] uppercase ${hint > 0 ? "left-1/2 -translate-x-1/2 border-deck text-deck" : "left-1/2 -translate-x-1/2 border-danger text-danger"}`}>
           {hint > 0 ? "Keep" : "Skip"}
         </span>
       )}
@@ -251,8 +257,8 @@ function DishCard({ entry, demoMode, onDecide }) {
 
 function RoundButton({ label, caption, onClick, primary = false, small = false, disabled = false, children }) {
   return (
-    <div className={`flex flex-col items-center gap-1.5 text-xs ${primary ? "font-semibold text-deck" : "text-muted"}`}>
-      <button type="button" aria-label={label} onClick={onClick} disabled={disabled} className={`flex items-center justify-center rounded-full shadow-[0_10px_22px_-14px_rgba(20,60,38,.6)] transition-colors disabled:opacity-40 ${small ? "size-12" : "size-16"} ${primary ? "bg-deck text-white hover:bg-deck-hover" : "border-[1.5px] border-field bg-white text-ink hover:border-deck"}`}>
+    <div className={`flex flex-col items-center gap-1.5 text-xs ${small ? "pt-2" : ""} ${primary ? "font-semibold text-deck" : "text-muted"}`}>
+      <button type="button" aria-label={label} onClick={onClick} disabled={disabled} className={`press flex items-center justify-center rounded-full shadow-[0_10px_22px_-14px_rgba(20,60,38,.6)] disabled:opacity-40 ${small ? "size-12" : "size-16"} ${primary ? "bg-deck text-white hover:bg-deck-hover" : "border-[1.5px] border-field bg-white text-ink hover:border-deck"}`}>
         {children}
       </button>
       {caption}
@@ -274,6 +280,18 @@ function Toggle({ pressed, onClick, children }) {
   );
 }
 
+function Deck() {
+  return (
+    <div aria-hidden="true" className="relative mx-auto h-[132px] w-[96px] sm:mx-12">
+      {[-9, 7, 0].map((tilt, i) => (
+        <span key={tilt} className="deal-in absolute inset-0 flex items-center justify-center rounded-2xl border-4 border-white bg-deck shadow-[0_10px_22px_-12px_rgba(20,60,38,.6)]" style={{ rotate: `${tilt}deg`, animationDelay: `${i * 90}ms` }}>
+          <span className="flex size-[74%] items-center justify-center rounded-lg border border-white/30 font-serif text-2xl text-on-deck">?</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function Setup({ deal }) {
   const { filters, changeFilters, pool, closedOnly } = deal;
   const someClosed = filters.includeClosed && pool.some(({ stall }) => mayBeClosed(stall, deal.demoMode));
@@ -285,18 +303,20 @@ function Setup({ deal }) {
   const set = (change) => changeFilters({ ...filters, ...change });
   return (
     <section aria-label="Deal settings" className="space-y-4">
+      <Deck />
       <div className="flex flex-wrap gap-2">
         <Toggle pressed={filters.vegOnly} onClick={() => set({ vegOnly: !filters.vegOnly })}>Veg only</Toggle>
         <Toggle pressed={filters.under150} onClick={() => set({ under150: !filters.under150 })}>Under ₹150</Toggle>
         <Toggle pressed={filters.includeClosed} onClick={() => set({ includeClosed: !filters.includeClosed })}>Closed stalls</Toggle>
       </div>
-      <div role="group" aria-label="Deal" className="flex rounded-full bg-[#F0F3EF] p-[3px] sm:max-w-sm">
+      <div role="group" aria-label="Deal" className="relative flex rounded-full bg-[#F0F3EF] p-[3px] sm:max-w-sm">
+        <SlidingPill />
         {[["food", "Food"], ["drinks", "Drinks"], ["both", "Both"]].map(([id, label]) => (
           <button key={id} type="button" aria-pressed={filters.kind === id} onClick={() => set({ kind: id })} className={`h-10 flex-1 rounded-full text-sm ${filters.kind === id ? "bg-white font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "font-medium text-muted hover:text-ink"}`}>{label}</button>
         ))}
       </div>
       <p className="text-sm text-muted">{poolText}</p>
-      <button type="button" onClick={deal.start} disabled={pool.length === 0 || deal.dealing} className="h-13 w-full rounded-full bg-deck text-base font-semibold text-white hover:bg-deck-hover disabled:opacity-50 sm:max-w-sm">
+      <button type="button" onClick={deal.start} disabled={pool.length === 0 || deal.dealing} className="press h-13 w-full rounded-full bg-deck text-base font-semibold text-white hover:bg-deck-hover disabled:opacity-50 sm:max-w-sm">
         {deal.dealing ? "Shuffling…" : `Deal me ${Math.min(HAND_SIZE, pool.length) || HAND_SIZE} dishes`}
       </button>
       <p className="text-[13px] text-muted">Swipe right to keep, left to skip. Arrow keys work too.</p>
@@ -311,6 +331,11 @@ function Setup({ deal }) {
 
 function Dealing({ deal, demoMode, onBag }) {
   const { current, upcoming } = deal;
+  // The id of the card flying off, so the one beneath can start moving up.
+  const [leavingId, setLeavingId] = useState(null);
+  const leaving = leavingId !== null && leavingId === current?.item.id;
+  // The first card of a deal drops onto the stack.
+  const entrance = deal.returning ? `return-${deal.returning}` : deal.index === 0 ? "deal-in" : "";
 
   useEffect(() => {
     function onKey(event) {
@@ -330,9 +355,9 @@ function Dealing({ deal, demoMode, onBag }) {
     <section aria-label="Dealing">
       <div className="relative h-[clamp(276px,calc(100svh-306px),436px)]">
         {upcoming.map((entry, i) => (
-          <div key={entry.item.id} aria-hidden="true" className="absolute inset-x-0 top-0 mx-auto h-[clamp(260px,calc(100svh-322px),420px)] w-full max-w-[300px] rounded-3xl border border-line shadow-[0_10px_24px_-14px_rgba(20,60,38,.45)]" style={{ background: stallTint(entry.stall), transform: `translate(${i === 0 ? -10 : 14}px, ${i === 0 ? 4 : 8}px) rotate(${i === 0 ? -4 : 6}deg)`, zIndex: -i }} />
+          <div key={entry.item.id} aria-hidden="true" className={`${deal.index === 0 ? "deal-in" : ""} absolute inset-x-0 top-0 mx-auto h-[clamp(260px,calc(100svh-322px),420px)] w-full max-w-[300px] rounded-3xl border border-line shadow-[0_10px_24px_-14px_rgba(20,60,38,.45)] transition-transform duration-200 ease-out`} style={{ background: stallTint(entry.stall), transform: leaving && i === 0 ? "none" : `translate(${i === 0 ? -10 : 14}px, ${i === 0 ? 4 : 8}px) rotate(${i === 0 ? -4 : 6}deg)`, zIndex: -i }} />
         ))}
-        <DishCard key={current.item.id} entry={current} demoMode={demoMode} onDecide={deal.decide} />
+        <DishCard key={current.item.id} entry={current} demoMode={demoMode} onDecide={deal.decide} onLeave={() => setLeavingId(current.item.id)} entrance={entrance} />
       </div>
       <div className="mt-2 flex items-start justify-center gap-5">
         <RoundButton label="Undo last card" caption="Undo" small onClick={deal.undo} disabled={!deal.canUndo}>{Glyph.undo}</RoundButton>
@@ -340,7 +365,7 @@ function Dealing({ deal, demoMode, onBag }) {
         <RoundButton label={`Keep ${current.item.name}`} caption="Keep" primary onClick={() => deal.decide(true)}>{Glyph.keep}</RoundButton>
         {current.stall.listingOnly
           // Menu-only stall: nothing to bag; you'd order at its counter.
-          ? <span className="flex w-16 flex-col items-center gap-1 pt-1 text-center text-[11px] leading-tight text-muted">At the counter</span>
+          ? <span className="flex w-16 flex-col items-center gap-1 pt-5 text-center text-[11px] leading-tight text-muted">At the counter</span>
           : <RoundButton label={`Add ${current.item.name} to bag now`} caption="Bag it" small onClick={() => onBag(current.item, current.stall, () => deal.decide(true))}><span className="text-2xl leading-none">+</span></RoundButton>}
       </div>
       <p className="mt-3 hidden text-center text-xs text-muted lg:block">Keyboard: ← skip · → keep · ↑ undo</p>
@@ -377,8 +402,8 @@ function Hand({ deal, demoMode, cart, onAdd, onView, onChangeQuantity, onHome })
         </div>
       ))}
       <div className="flex flex-wrap gap-3 pt-2">
-        <button type="button" onClick={deal.reset} className="h-12 rounded-full bg-deck px-6 font-semibold text-white hover:bg-deck-hover">Deal again</button>
-        <button type="button" onClick={onHome} className="h-12 rounded-full border border-field px-6 font-semibold text-ink hover:border-deck">Back to home</button>
+        <button type="button" onClick={deal.reset} className="press h-12 flex-1 rounded-full bg-deck px-6 font-semibold text-white hover:bg-deck-hover sm:max-w-48">Deal again</button>
+        <button type="button" onClick={onHome} className="press h-12 flex-1 rounded-full border border-field px-6 font-semibold text-ink hover:border-deck sm:max-w-48">Back to home</button>
       </div>
     </section>
   );
@@ -396,7 +421,7 @@ function Fan({ kept }) {
   return (
     <div aria-hidden="true" className="relative mt-1.5 h-[118px]">
       {shown.map(({ item, stall }, i) => (
-        <div key={item.id} className="absolute top-0 left-1/2 flex h-[100px] w-[74px] flex-col items-start justify-center gap-1.5 rounded-xl pl-2 border border-line bg-white shadow-[0_10px_18px_-10px_rgba(0,0,0,.45)]" style={{ marginLeft: -37 + (i - mid) * 46, marginTop: Math.abs(i - mid) * 6, transform: `rotate(${(i - mid) * 7}deg)`, zIndex: i }}>
+        <div key={item.id} className="fan-card absolute top-0 left-1/2 flex h-[100px] w-[74px] flex-col items-start justify-center gap-1.5 rounded-xl pl-2 border border-line bg-white shadow-[0_10px_18px_-10px_rgba(0,0,0,.45)]" style={{ marginLeft: -37 + (i - mid) * 46, marginTop: Math.abs(i - mid) * 6, transform: `rotate(${(i - mid) * 7}deg)`, zIndex: i, "--fan-from": `${-(i - mid) * 46}px` }}>
           <span className="flex size-10 items-center justify-center rounded-full font-serif text-sm text-mint-ink" style={{ background: stallTint(stall) }}>{initials(item.name)}</span>
           <span className="text-[11px] font-semibold text-ink">₹{item.price}</span>
         </div>
@@ -431,9 +456,13 @@ export function DealHeading({ deal, onHome, onBand = true, counterOnly = false }
           <h1 className="font-serif text-2xl">Card {deal.index + 1} of {deal.hand.length}</h1>
         </div>
         <div role="progressbar" aria-label="Cards dealt" aria-valuemin={0} aria-valuemax={deal.hand.length} aria-valuenow={deal.index} className="mt-3.5 flex gap-1">
-          {deal.hand.map((entry, i) => <span key={entry.item.id} className={`h-1 flex-1 rounded-full ${i <= deal.index ? (onBand ? "bg-white" : "bg-deck") : (onBand ? "bg-white/20" : "bg-line")}`} />)}
+          {deal.hand.map((entry, i) => (
+            <span key={entry.item.id} className={`h-1 flex-1 overflow-hidden rounded-full ${onBand ? "bg-white/20" : "bg-line"}`}>
+              <span className={`block size-full origin-left transition-transform duration-300 ${i <= deal.index ? "" : "scale-x-0"} ${onBand ? "bg-white" : "bg-deck"}`} />
+            </span>
+          ))}
         </div>
-        <p className={`mt-1.5 text-xs ${sub}`}>{filterSummary(deal.filters)} · {deal.kept.length} kept</p>
+        <p className={`mt-1.5 text-xs ${sub}`}>{filterSummary(deal.filters)} · <span key={deal.kept.length} className={`inline-block ${deal.kept.length ? "pop" : ""}`}>{deal.kept.length} kept</span></p>
       </>
     );
   }
@@ -453,10 +482,10 @@ export function DealEntry({ stalls, demoMode, onOpen }) {
     return item ? [{ item, stall }] : [];
   }).slice(0, 3);
   return (
-    <button type="button" onClick={onOpen} className="relative flex min-h-20 w-full items-center gap-3.5 overflow-hidden rounded-2xl bg-deck py-3 pr-3.5 pl-32 text-left text-white hover:bg-deck-hover">
+    <button type="button" onClick={onOpen} className="deal-entry press relative flex min-h-20 w-full items-center gap-3.5 overflow-hidden rounded-2xl bg-deck py-3 pr-3.5 pl-32 text-left text-white hover:bg-deck-hover">
       {teaser.map(({ item, stall }, i) => (
-        <span key={item.id} aria-hidden="true" className="absolute top-2.5 flex h-[60px] w-11 items-center justify-center rounded-lg border border-line bg-white shadow-[0_6px_12px_-6px_rgba(20,60,38,.5)]" style={{ left: 14 + i * 24, transform: `rotate(${(i - 1) * 12}deg)` }}>
-          <span className="flex size-7 items-center justify-center rounded-full font-serif text-[11px] text-mint-ink" style={{ background: stallTint(stall) }}>{initials(item.name)}</span>
+        <span key={item.id} aria-hidden="true" className={`mini-card absolute top-2.5 flex h-[60px] w-11 items-center rounded-lg border border-line bg-white shadow-[0_6px_12px_-6px_rgba(20,60,38,.5)] ${i < teaser.length - 1 ? "justify-start pl-px" : "justify-center"}`} style={{ left: 14 + i * 24, transform: `rotate(${(i - 1) * 12}deg)`, "--spread": `${(i - 1) * 5}px` }}>
+          <span className="flex size-[22px] items-center justify-center rounded-full font-serif text-[10px] text-mint-ink" style={{ background: stallTint(stall) }}>{initials(item.name)}</span>
         </span>
       ))}
       <span className="min-w-0 flex-1">

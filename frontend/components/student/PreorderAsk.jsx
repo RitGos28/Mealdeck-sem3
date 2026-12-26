@@ -16,6 +16,7 @@ export default function PreorderAsk({ stall, user, className = "" }) {
   const [state, setState] = useState("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [justAsked, setJustAsked] = useState(false);
   const [loginToast, setLoginToast] = useState(0); // see Toast's `shown`
   const closeToast = useCallback(() => setLoginToast(0), []);
 
@@ -44,6 +45,7 @@ export default function PreorderAsk({ stall, user, className = "" }) {
     try {
       await api(`/api/preorder-requests/${stall.id}`, { method: state === "asked" ? "DELETE" : "PUT" });
       setState(state === "asked" ? "none" : "asked");
+      setJustAsked(state !== "asked");
     } catch (err) {
       // The login ran out while the page was open.
       if (err.status === 401 || err.status === 403) askToLogIn();
@@ -61,7 +63,7 @@ export default function PreorderAsk({ stall, user, className = "" }) {
         onClick={toggle}
         disabled={busy}
         aria-pressed={asked}
-        className={`flex min-h-11 items-center rounded-full px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${asked ? "bg-mint text-mint-ink hover:bg-[#D8E8DC]" : "border border-deck text-deck hover:bg-mint"}`}
+        className={`press flex min-h-11 items-center rounded-full px-4 text-sm font-semibold disabled:opacity-60 ${justAsked ? "pop " : ""}${asked ? "bg-mint text-mint-ink hover:bg-[#D8E8DC]" : "border border-deck text-deck hover:bg-mint"}`}
       >
         {asked ? "✓ You asked for pre-orders here · undo" : "Want to pre-order here?"}
       </button>

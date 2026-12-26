@@ -46,6 +46,7 @@ export function VoteButtons({ item, user }) {
   const current = mine?.votes?.[item.id];
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [voted, setVoted] = useState(null); // the button just saved, to pop it
 
   async function choose(amazing) {
     if (!isStudent) {
@@ -57,6 +58,7 @@ export function VoteButtons({ item, user }) {
     try {
       const vote = current === amazing ? null : amazing ? "AMAZING" : "NOT_WORTH_IT";
       await castVote(item.id, vote);
+      setVoted(vote === null ? null : amazing);
     } catch (err) {
       // The login ran out while the page was open.
       if (err.status === 401 || err.status === 403) askToLogIn();
@@ -72,7 +74,7 @@ export function VoteButtons({ item, user }) {
       aria-pressed={current === amazing}
       disabled={saving}
       onClick={() => choose(amazing)}
-      className={`h-10 flex-1 rounded-full text-sm transition-colors disabled:opacity-60 ${current === amazing ? "bg-deck font-semibold text-white" : "border border-field font-medium text-ink hover:border-deck"}`}
+      className={`press h-10 flex-1 rounded-full text-sm disabled:opacity-60 ${voted === amazing ? "pop " : ""}${current === amazing ? "bg-deck font-semibold text-white" : "border border-field font-medium text-ink hover:border-deck"}`}
     >
       {label}
     </button>
