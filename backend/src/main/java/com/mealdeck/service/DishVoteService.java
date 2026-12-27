@@ -71,7 +71,7 @@ public class DishVoteService {
     public Boolean vote(Long studentId, Long menuItemId, Boolean amazing) {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Log in as a student"));
-        MenuItem item = menuItemRepository.findById(menuItemId)
+        MenuItem item = menuItemRepository.findById(menuItemId).filter(dish -> !dish.isArchived())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No dish " + menuItemId));
         var existing = voteRepository.findByStudentIdAndMenuItemId(studentId, menuItemId);
         if (amazing == null) {

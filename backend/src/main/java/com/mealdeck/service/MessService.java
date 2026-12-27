@@ -44,6 +44,8 @@ public class MessService {
     public static final int FLAGS_TO_REPLACE = 3;
     public static final int MAX_DISHES = 25;
     public static final int MAX_DISH_LENGTH = 60;
+    /** All the dishes together, one per line: what MessMeal and MessFlag can hold. */
+    public static final int MAX_MENU_LENGTH = 800;
 
     /** One meal as shown to students. addedByStudent is only filled for admins. */
     public record MealView(Meal meal, String label, List<String> items, Instant addedAt, Integer priceInr,
@@ -262,6 +264,9 @@ public class MessService {
         }
         if (dishes.size() > MAX_DISHES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At most " + MAX_DISHES + " dishes per meal");
+        }
+        if (String.join("\n", dishes).length() > MAX_MENU_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That menu is too long. Shorten some of the dish names");
         }
         return dishes;
     }

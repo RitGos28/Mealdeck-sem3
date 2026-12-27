@@ -1,6 +1,7 @@
 package com.mealdeck.web;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -150,15 +151,44 @@ class SecurityRulesTests {
 
         mvc.perform(patch("/api/vendor/menu-items/" + coffee.getId()).with(VENDOR)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"available\":false}"))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("That item belongs to another stall"));
         mvc.perform(patch("/api/vendor/orders/" + snapOrder + "/status").with(VENDOR)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACCEPTED\"}"))
-                .andExpect(status().isForbidden())
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("That order belongs to another stall"));
         mvc.perform(get("/api/vendor/orders").with(VENDOR))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.code == '" + snapOrder + "')]").isEmpty());
+    }
+
+    @Test
+    void aStallCanBlockItsOwnCustomerButNotAnotherStallsAndCanLiftIt() throws Exception {
+        Long studentId = studentRepository.findByEmail("student@bennett.edu.in").orElseThrow().getId();
+        Stall snapEats = stall("SnapEats");
+        String snapOrder = orderService.checkout(studentId, new CreateOrderRequest(
+                List.of(new OrderItemRequest(snapEats.getMenuItems().getFirst().getId(), 1)),
+                Map.of(snapEats.getId(), LocalTime.of(12, 0)))).getFirst().getPublicCode();
+        Stall bistro = stall("Bistro / Kathi");
+        String bistroOrder = orderService.checkout(studentId, new CreateOrderRequest(
+                List.of(new OrderItemRequest(bistro.getMenuItems().getFirst().getId(), 1)),
+                Map.of(bistro.getId(), LocalTime.of(12, 30)))).getFirst().getPublicCode();
+
+        // Another stall's order: refused with a 409 (not 403, which would send the vendor to login), nothing blocked.
+        mvc.perform(post("/api/vendor/orders/" + snapOrder + "/block").with(VENDOR)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/vendor/orders/" + snapOrder + "/block").with(VENDOR)).andExpect(status().isConflict());
+        // Customers and anonymous visitors can't use the endpoint at all.
+        mvc.perform(post("/api/vendor/orders/" + bistroOrder + "/block").with(STUDENT)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/vendor/orders/" + bistroOrder + "/block")).andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/vendor/orders/" + bistroOrder + "/block").with(VENDOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blockedHere").value(true));
+        mvc.perform(get("/api/vendor/orders").with(VENDOR))
+                .andExpect(jsonPath("$[?(@.code == '" + bistroOrder + "')].blockedHere").value(true));
+        mvc.perform(delete("/api/vendor/orders/" + bistroOrder + "/block").with(VENDOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blockedHere").value(false));
     }
 
     @Test

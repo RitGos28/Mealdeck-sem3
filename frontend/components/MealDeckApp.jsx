@@ -1,5 +1,6 @@
 "use client";
 
+import SlidingPill from "./SlidingPill";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import MenuSection from "./menu/MenuSection";
@@ -51,64 +52,70 @@ function saveCart(cart) {
   }
 }
 
+// Stock photos, each checked by eye against the dish it stands for
+// (2026-12-11: a tester got a samosa photo on Garlic Butter Naan). A
+// photo on a dish card reads as "this is what you get", so only map a
+// keyword to a photo that really shows that dish; anything else gets the
+// initials tile. `meat: true` marks photos with meat in them, which are
+// never shown on a veg dish.
+const WRAP_PHOTO = "https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=800&q=80";
+
 const DISH_IMAGES = {
-  "paneer kathi roll": "https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=800&q=80",
-  "chicken kathi roll": "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=800&q=80",
-  "veg sandwich": "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80",
-  "cold coffee": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80",
-  "chicken burger": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80",
-  "fresh lime soda": "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=800&q=80",
-  "oreo shake": "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=800&q=80",
+  "paneer kathi roll": { src: WRAP_PHOTO },
+  "chicken kathi roll": { src: WRAP_PHOTO },
+  "veg sandwich": { src: "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80" },
+  "cold coffee": { src: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80" },
+  "chicken burger": { src: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80", meat: true },
+  "fresh lime soda": { src: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=800&q=80" },
+  "oreo shake": { src: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=800&q=80" },
 };
 
+const NOODLES = { src: "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80", meat: true };
+const TIKKA = { src: "https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=800&q=80", meat: true };
+
+// Matched as whole words (plus a plural -s/-es), so "egg" doesn't match
+// "veggie" or "eggless" and "tea" doesn't match "steamed". Order matters:
+// the first keyword found wins. A vendor's own photo always comes first.
 const DISH_IMAGE_KEYWORDS = [
-  // Match the broad menu groups first. Production menus contain many
-  // variations (for example Cheese Maggi and Schezwan Maggi), so a useful
-  // representative photo is better than an empty initials tile. A vendor's
-  // own uploaded photo above always takes priority.
-  ["momo", "https://images.unsplash.com/photo-1625220194771-7ebdea0b70b9?auto=format&fit=crop&w=800&q=80"],
-  ["noodle", "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80"],
-  ["maggi", "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80"],
-  ["pasta", "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80"],
-  ["pazzta", "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80"],
-  ["macaroni", "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80"],
-  ["chow", "https://images.unsplash.com/photo-1551183053-bf91a1d81141?auto=format&fit=crop&w=800&q=80"],
-  ["rice bowl", "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=800&q=80"],
-  ["biryani", "https://images.unsplash.com/photo-1563379926898-05f4575a45d8?auto=format&fit=crop&w=800&q=80"],
-  ["pizza", "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=800&q=80"],
-  ["salad", "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80"],
-  ["cookie", "https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=800&q=80"],
-  ["tikka", "https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=800&q=80"],
-  ["kebab", "https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=800&q=80"],
-  ["tandoori", "https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=800&q=80"],
-  ["naan", "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80"],
-  ["parantha", "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80"],
-  ["paratha", "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80"],
-  ["tea", "https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=800&q=80"],
-  ["chai", "https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=800&q=80"],
-  ["egg", "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80"],
-  ["dosa", "https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=800&q=80"],
-  ["idli", "https://images.unsplash.com/photo-1630409351217-bc4fa6422075?auto=format&fit=crop&w=800&q=80"],
-  ["roll", "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=800&q=80"],
-  ["wrap", "https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=800&q=80"],
-  ["sandwich", "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80"],
-  ["burger", "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80"],
-  ["fries", "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80"],
-  ["coffee", "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80"],
-  ["soda", "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=800&q=80"],
-  ["shake", "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=800&q=80"],
-];
+  ["momo", { src: "https://images.unsplash.com/photo-1625220194771-7ebdea0b70b9?auto=format&fit=crop&w=800&q=80" }],
+  ["noodle", NOODLES],
+  ["maggi", NOODLES],
+  ["pasta", NOODLES],
+  ["pazzta", NOODLES],
+  ["macaroni", NOODLES],
+  ["chowmein", NOODLES],
+  ["chow mein", NOODLES],
+  ["chow", NOODLES],
+  ["biryani", { src: "https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=800&q=80", meat: true }],
+  ["pizza", { src: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=800&q=80" }],
+  ["salad", { src: "https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80" }],
+  ["cookie", { src: "https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=800&q=80" }],
+  ["tikka", TIKKA],
+  ["kebab", TIKKA],
+  ["tandoori", TIKKA],
+  ["tea", { src: "https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=800&q=80" }],
+  ["chai", { src: "https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=800&q=80" }],
+  ["egg", { src: "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80" }],
+  ["roll", { src: WRAP_PHOTO }],
+  ["wrap", { src: WRAP_PHOTO }],
+  ["sandwich", { src: "https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=800&q=80" }],
+  ["burger", { src: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80", meat: true }],
+  ["fries", { src: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80" }],
+  ["coffee", { src: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80" }],
+  ["soda", { src: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=800&q=80" }],
+  ["shake", { src: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=800&q=80" }],
+].map(([keyword, photo]) => [new RegExp(`\\b${keyword}(?:e?s)?\\b`, "i"), photo]);
 
-const DEFAULT_DISH_IMAGE = "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80";
-
-// A vendor-uploaded photo is used first. Otherwise match the dish or category
-// to a representative photo, then fall back to a general food image.
+// A vendor-uploaded photo is used first. Otherwise a stock photo that
+// matches the dish (never one with meat for a veg dish), else none: the
+// card shows the dish's initials rather than a photo of something else.
 function imageForDish(item) {
   if (item.image) return item.image;
   const name = item.name.trim().toLowerCase();
-  const searchableText = `${name} ${item.category ?? ""}`.trim().toLowerCase();
-  if (DISH_IMAGES[name]) return DISH_IMAGES[name];
-  return DISH_IMAGE_KEYWORDS.find(([keyword]) => searchableText.includes(keyword))?.[1] ?? DEFAULT_DISH_IMAGE;
+  const fits = (photo) => photo && !(photo.meat && item.veg);
+  if (fits(DISH_IMAGES[name])) return DISH_IMAGES[name].src;
+  const text = `${name} ${item.category ?? ""}`;
+  return DISH_IMAGE_KEYWORDS.find(([pattern, photo]) => pattern.test(text) && fits(photo))?.[1].src ?? null;
 }
 
 // Wide screens (lg+) keep the bag in a sticky column beside the menu;
@@ -144,7 +151,8 @@ function greeting() {
 function VegToggle({ vegOnly, onChange }) {
   const option = (active) => `h-10 rounded-full px-4 text-[13px] transition-colors focus-visible:outline-white ${active ? "bg-white font-semibold text-deck" : "font-medium text-on-deck hover:text-white"}`;
   return (
-    <div role="group" aria-label="Diet" className="flex rounded-full bg-white/12 p-0.5">
+    <div role="group" aria-label="Diet" className="relative flex rounded-full bg-white/12 p-0.5">
+      <SlidingPill className="bg-white" />
       <button type="button" aria-pressed={!vegOnly} onClick={() => onChange(false)} className={option(!vegOnly)}>All</button>
       <button type="button" aria-pressed={vegOnly} onClick={() => onChange(true)} className={option(vegOnly)}>Veg</button>
     </div>
@@ -192,22 +200,33 @@ function openLine(openCount, ordersOpen) {
   return `${open} · ${ordersOpen ? "pick up between classes" : "menus only for now"}`;
 }
 
-function SidePanel({ greetingText, stalls, menuStalls, demoMode, openCount, ordersOpen, search, onSearch, searchPlaceholder, diet, onDiet, kind, onKind, sort, onSort, activeStallId, onOpenStall }) {
+// greetingIsTitle: a stall or craving page has its own <h1>, so there the
+// greeting is plain text.
+function SidePanel({ greetingIsTitle, greetingText, stalls, menuStalls, demoMode, openCount, ordersOpen, search, onSearch, searchPlaceholder, diet, onDiet, kind, onKind, sort, onSort, activeStallId, onOpenStall, showFilters }) {
+  const Greeting = greetingIsTitle ? "h1" : "p";
   return (
     <aside aria-label="Filters" className="sticky top-5 max-h-[calc(100vh-2.5rem)] space-y-5 overflow-y-auto rounded-2xl bg-[#F4F6F3] p-4 text-[13px]">
       <div>
-        <h1 className="font-serif text-[22px] leading-tight" suppressHydrationWarning>{greetingText}</h1>
+        <Greeting className="font-serif text-[22px] leading-tight" suppressHydrationWarning>{greetingText}</Greeting>
         <p className="mt-0.5 text-muted">{openLine(openCount, ordersOpen)}</p>
       </div>
       <SearchField value={search} onChange={onSearch} placeholder={searchPlaceholder} />
-      <div>
-        <p className="mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Pickup time</p>
-        <PickupChips stalls={stalls} variant="panel" />
-        <p className="mt-2 text-xs text-muted">We pre-select this time at checkout.</p>
-      </div>
-      <ChoiceList label="Show" options={KINDS} value={kind} onChange={onKind} />
-      <ChoiceList label="Diet" options={DIETS} value={diet} onChange={onDiet} />
-      <ChoiceList label="Sort by" options={SORTS} value={sort} onChange={onSort} />
+      {/* Only while some stall takes pre-orders: with menus only there's no checkout to pre-select for. */}
+      {ordersOpen && (
+        <div>
+          <p className="mb-2 text-xs font-semibold tracking-[.04em] text-muted uppercase">Pickup time</p>
+          <PickupChips stalls={stalls} variant="panel" />
+          <p className="mt-2 text-xs text-muted">We pre-select this time at checkout.</p>
+        </div>
+      )}
+      {/* The deal has its own filters, so these would do nothing there. */}
+      {showFilters && (
+        <>
+          <ChoiceList label="Show" options={KINDS} value={kind} onChange={onKind} />
+          <ChoiceList label="Diet" options={DIETS} value={diet} onChange={onDiet} />
+          <ChoiceList label="Sort by" options={SORTS} value={sort} onChange={onSort} />
+        </>
+      )}
       <StallNav stalls={menuStalls} demoMode={demoMode} activeId={activeStallId} onOpen={onOpenStall} />
     </aside>
   );
@@ -533,7 +552,7 @@ export default function MenuExperience({ stalls, demoMode }) {
         </div>
         <div className="mt-3.5 md:mt-0 md:w-80"><SearchField value={search} onChange={setSearch} onBand placeholder={searchPlaceholder} /></div>
       </div>
-      <PickupChips stalls={stalls} />
+      {ordersOpen && <PickupChips stalls={stalls} />}
     </>
   );
 
@@ -549,14 +568,15 @@ export default function MenuExperience({ stalls, demoMode }) {
   const showsFilters = view === "stall" || (view === "home" && query);
   const filterRow = !isDesktop && showsFilters && (
     <div className="flex items-center justify-between gap-3">
-      <div role="group" aria-label="Show" className="flex rounded-full bg-[#F0F3EF] p-0.5">
+      <div role="group" aria-label="Show" className="relative flex rounded-full bg-[#F0F3EF] p-0.5">
+        <SlidingPill />
         {KINDS.map(([id, text]) => (
           <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)} className={`h-9 rounded-full px-3 text-[13px] transition-colors ${kind === id ? "bg-white font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,.1)]" : "font-medium text-muted hover:text-ink"}`}>{id === "all" ? "All" : text}</button>
         ))}
       </div>
-      <label className="flex items-center gap-2 text-sm text-muted">
+      <label className="flex min-w-0 items-center justify-end gap-2 text-sm text-muted">
         <span className="sr-only">Sort</span>
-        <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-10 rounded-full border border-field bg-white px-3 text-sm font-semibold text-ink outline-none focus:border-deck">
+        <select value={sort} onChange={(event) => setSort(event.target.value)} className="h-10 w-full min-w-0 rounded-full border border-transparent bg-[#F0F3EF] px-3 text-[13px] font-semibold text-ink focus:border-deck">
           {SORTS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
         </select>
       </label>
@@ -593,10 +613,10 @@ export default function MenuExperience({ stalls, demoMode }) {
               <p className="mt-2.5"><strong>{activeStall.name} takes orders on {externalOrderName(activeStall)}.</strong> Here&apos;s its menu for reference.</p>
             </div>
           ) : activeStall.listingOnly && (
-            <p className="rounded-2xl bg-[#F0F2EF] px-4 py-3 text-sm text-ink">
+            <div className="rounded-2xl bg-[#F0F2EF] px-4 py-3 text-sm text-ink">
               <strong>{activeStall.name} isn&apos;t taking pre-orders on MealDeck yet.</strong> Here&apos;s the menu so you can decide; order at the counter for now.
-              {!demoMode && <PreorderAsk stall={activeStall} className="mt-3" />}
-            </p>
+              {!demoMode && <PreorderAsk key={activeStall.id} stall={activeStall} user={user} className="mt-3" />}
+            </div>
           )}
           {filterRow}
           {stallMenu.items.length > 0
@@ -666,7 +686,7 @@ export default function MenuExperience({ stalls, demoMode }) {
         ) : (
           <>
             <DealEntry stalls={menuStalls} demoMode={demoMode} onOpen={openDeal} />
-            <button type="button" onClick={openCombos} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-left hover:bg-[#F6F8F5]">
+            <button type="button" onClick={openCombos} className="press flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3 text-left hover:bg-[#F6F8F5]">
               <span><span className="block font-serif text-lg leading-tight">Combos &amp; meals</span><span className="block text-[13px] text-muted">Mini meals, thalis and combos from every stall, cheapest first</span></span>
               <span aria-hidden="true" className="text-xl text-muted">›</span>
             </button>
@@ -690,6 +710,7 @@ export default function MenuExperience({ stalls, demoMode }) {
       bandAside={isDesktop || view === "deal" || (view === "home" && !query) ? null : <VegToggle vegOnly={vegOnly} onChange={(veg) => changeDiet(veg ? "veg" : "all")} />}
       band={isDesktop ? null : band}
       bag={ordersOpen ? { count: itemCount, total, onOpen: openBag } : undefined}
+      ordersOpen={ordersOpen}
       focus={view === "deal" && deal.phase === "dealing"}
     >
       {(user, deletion) => (
@@ -697,7 +718,7 @@ export default function MenuExperience({ stalls, demoMode }) {
           <div className={`mx-auto max-w-3xl lg:grid lg:max-w-none lg:gap-7 xl:gap-8 ${ordersOpen ? "lg:grid-cols-[220px_minmax(0,1fr)_280px] xl:grid-cols-[230px_minmax(0,1fr)_300px]" : "lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)]"}`}>
             {isDesktop && (
               <div className="hidden lg:block">
-                <SidePanel greetingText={greetingFor(user)} stalls={stalls} menuStalls={menuStalls} demoMode={demoMode} openCount={openCount} ordersOpen={ordersOpen} search={search} onSearch={setSearch} searchPlaceholder={searchPlaceholder} diet={diet} onDiet={changeDiet} kind={kind} onKind={setKind} sort={sort} onSort={setSort} activeStallId={activeStall?.id} onOpenStall={openStall} />
+                <SidePanel showFilters={view !== "deal"} greetingIsTitle={!heading && view !== "deal"} greetingText={greetingFor(user)} stalls={stalls} menuStalls={menuStalls} demoMode={demoMode} openCount={openCount} ordersOpen={ordersOpen} search={search} onSearch={setSearch} searchPlaceholder={searchPlaceholder} diet={diet} onDiet={changeDiet} kind={kind} onKind={setKind} sort={sort} onSort={setSort} activeStallId={activeStall?.id} onOpenStall={openStall} />
               </div>
             )}
             <div className="min-w-0 space-y-6">
@@ -729,6 +750,7 @@ export default function MenuExperience({ stalls, demoMode }) {
               dish={viewing.dish}
               stall={viewing.stall}
               user={user}
+              demoMode={demoMode}
               cheaper={similarForLess(dishIndex, dishEntries, viewing.dish.variants[0].item, viewing.stall)}
               onOpenStall={(id) => { setViewing(null); openStall(id); }}
               onClose={() => setViewing(null)}

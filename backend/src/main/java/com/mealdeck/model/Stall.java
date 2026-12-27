@@ -9,6 +9,7 @@ import jakarta.persistence.OneToMany;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 public class Stall {
@@ -23,6 +24,7 @@ public class Stall {
     private String name;
 
     @OneToMany(mappedBy = "stall")
+    @SQLRestriction("(archived is null or archived = false)")
     private List<MenuItem> menuItems = new ArrayList<>();
 
     private LocalTime openTime;
@@ -143,13 +145,18 @@ public class Stall {
         this.ordersPaused = ordersPaused;
     }
 
-    /** No hours set means "always open" (today's early stalls don't set any). */
+    /** No hours set means "always open" (today's early stalls don't set any).
+     * A close time earlier than the open time means the stall closes after
+     * midnight: open 18:00, close 02:00 is open from 18:00 to 02:00. */
     public boolean isOpenAt(LocalTime now) {
         if (closedToday) {
             return false;
         }
         if (openTime == null || closeTime == null) {
             return true;
+        }
+        if (closeTime.isBefore(openTime)) {
+            return !now.isBefore(openTime) || !now.isAfter(closeTime);
         }
         return !now.isBefore(openTime) && !now.isAfter(closeTime);
     }

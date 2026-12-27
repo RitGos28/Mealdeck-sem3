@@ -229,6 +229,19 @@ class CheckoutTests {
     }
 
     @Test
+    void rejectsQuantitiesAndBagsNobodyMeans() {
+        Stall bistro = stall("Bistro / Kathi");
+        Long itemId = bistro.getMenuItems().getFirst().getId();
+        Map<Long, LocalTime> times = Map.of(bistro.getId(), NOON);
+
+        assertRejected(() -> checkout(List.of(new OrderItemRequest(itemId, OrderService.MAX_QUANTITY + 1)), times), HttpStatus.BAD_REQUEST);
+        assertRejected(() -> checkout(List.of(new OrderItemRequest(null, 1)), times), HttpStatus.BAD_REQUEST);
+        assertRejected(() -> checkout(java.util.Collections.nCopies(OrderService.MAX_LINES + 1, new OrderItemRequest(itemId, 1)), times), HttpStatus.BAD_REQUEST);
+        // The longest order allowed fits everywhere it's written down.
+        checkout(java.util.Collections.nCopies(OrderService.MAX_LINES, new OrderItemRequest(itemId, OrderService.MAX_QUANTITY)), times);
+    }
+
+    @Test
     void rejectsUnknownAndOutOfStockItems() {
         Stall bistro = stall("Bistro / Kathi");
         MenuItem roll = item(bistro, "Paneer Kathi Roll");
@@ -248,8 +261,8 @@ class CheckoutTests {
         Stall snapEats = stall("SnapEats");
         Long snapOrder = orderAt(snapEats);
 
-        assertRejected(() -> orderService.advanceStatus(bistro.getId(), snapOrder, OrderStatus.ACCEPTED), HttpStatus.FORBIDDEN);
-        assertRejected(() -> orderService.advanceStatus(bistro.getId(), snapOrder, OrderStatus.CANCELLED), HttpStatus.FORBIDDEN);
+        assertRejected(() -> orderService.advanceStatus(bistro.getId(), snapOrder, OrderStatus.ACCEPTED), HttpStatus.CONFLICT);
+        assertRejected(() -> orderService.advanceStatus(bistro.getId(), snapOrder, OrderStatus.CANCELLED), HttpStatus.CONFLICT);
         assertThat(orderService.getOrder(snapOrder).getStatus()).isEqualTo(OrderStatus.PLACED);
     }
 

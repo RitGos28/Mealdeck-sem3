@@ -1,6 +1,7 @@
 import localFont from "next/font/local";
 import "./globals.css";
 import ServiceWorker from "../components/ServiceWorker";
+import { baseOpenGraph, SITE_DESCRIPTION, SITE_URL } from "../lib/seo";
 
 // Self-hosted (app/fonts, SIL OFL), so `next build` never has to reach
 // Google Fonts: a network blip there used to fail the Docker build.
@@ -28,11 +29,23 @@ const dmSerif = localFont({
   src: [{ path: "./fonts/dm-serif-display-latin-400-normal.woff2", weight: "400" }],
 });
 
+
 export const metadata = {
-  title: "MealDeck",
-  description: "Every campus food stall's menu and prices in one place. Pre-ordering opens stall by stall; you pay at the counter.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "MealDeck: Bennett University food stall menus & prices",
+    template: "%s · MealDeck",
+  },
+  description: SITE_DESCRIPTION,
   applicationName: "MealDeck",
   appleWebApp: { capable: true, title: "MealDeck", statusBarStyle: "black-translucent" },
+  openGraph: {
+    ...baseOpenGraph,
+    url: "/",
+    title: "MealDeck: Bennett University food stall menus & prices",
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // Tints the mobile browser's toolbar to match the green band.

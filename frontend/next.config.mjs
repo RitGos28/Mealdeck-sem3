@@ -5,8 +5,24 @@ const nextConfig = {
   // Emits .next/standalone (a minimal server.js plus only the node_modules
   // it traces as needed), so the Docker runtime image skips `npm ci`.
   output: "standalone",
+  poweredByHeader: false,
   images: {
     remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }],
+  },
+  // Sent with every page: no other site can show ours in a frame (to trick
+  // someone into clicking it), and browsers stick to https for 30 days after
+  // an https visit. They ignore that last one over plain http.
+  async headers() {
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Strict-Transport-Security", value: "max-age=2592000" },
+      ],
+    }];
   },
   // Local dev only in practice: under docker-compose, nginx sends /api/*
   // straight to the backend before it reaches Next. Note this is resolved

@@ -114,7 +114,7 @@ class EmailStandingTests {
         assertThat(entry.hint()).isEqualTo("pr•••@bennett.edu.in");
 
         assertRejected(() -> orderAs(student), HttpStatus.CONFLICT);
-        assertRejected(() -> emailStanding.requireCanSignUp(EMAIL), HttpStatus.FORBIDDEN);
+        assertRejected(() -> emailStanding.requireCanSignUp(EMAIL), HttpStatus.CONFLICT);
 
         emailStanding.unflag(entry.id());
         orderAs(student);

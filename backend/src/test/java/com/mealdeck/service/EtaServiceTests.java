@@ -10,6 +10,7 @@ import com.mealdeck.repository.MenuItemRepository;
 import com.mealdeck.repository.StallRepository;
 import com.mealdeck.repository.StudentRepository;
 import com.mealdeck.service.EtaService.BasketLine;
+import com.mealdeck.web.EtaController;
 import com.mealdeck.web.OrderRequests.CreateOrderRequest;
 import com.mealdeck.web.OrderRequests.OrderItemRequest;
 import java.time.Clock;
@@ -159,5 +160,17 @@ class EtaServiceTests {
 
         assertThat(enabled().estimate(bistro.getId(),
                 List.of(new BasketLine(dish(bistro, "Veg Sandwich").getId(), 1)), null)).isEmpty();
+    }
+
+    @Test
+    void theEndpointAnswersWithTheEstimateOrNothing() {
+        Stall bistro = stall("Bistro / Kathi");
+        EtaController controller = new EtaController(enabled());
+        var request = new EtaController.EtaRequest(List.of(new BasketLine(dish(bistro, "Veg Sandwich").getId(), 1)), null);
+
+        assertThat(controller.eta(bistro.getId(), request).getBody()).isEqualTo(new EtaController.EtaDto(9.5, 8.0, 11.0, true));
+
+        model.down = true;
+        assertThat(controller.eta(bistro.getId(), request).getStatusCode().value()).isEqualTo(204);
     }
 }

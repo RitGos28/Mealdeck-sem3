@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, formatTime, toSlotValue } from "../../lib/api";
+import { droppedReason, groupByStall, keepBookable, preferredSlot, trimSlots } from "../../lib/pickupSlots";
 import { LiveIndicator, useLiveTopic } from "../../lib/liveQueue";
 import { readPreferredPickup } from "../student/PickupChips";
 import NonVegNotice from "../cart/NonVegNotice";
 import EtaHint from "./EtaHint";
+import { useLoginToast } from "../useLoginToast";
 
 // The optional "Hostel + room" is remembered on this device, so it's
 // there next time. Blocked or unavailable storage just means no memory.
@@ -29,17 +30,6 @@ function writeRoom(value) {
   }
 }
 
-// A cart spanning stalls becomes one order per stall on the backend, each
-// with its own pickup slot -- so the slot picker is per stall too.
-function groupByStall(cartItems) {
-  const groups = new Map();
-  for (const entry of cartItems) {
-    if (!groups.has(entry.stallId)) groups.set(entry.stallId, { stallId: entry.stallId, stallName: entry.stallName, entries: [] });
-    groups.get(entry.stallId).entries.push(entry);
-  }
-  return [...groups.values()];
-}
-
 // Keeps one stall's slot list live: every queue push carries fresh fill
 // levels, so a slot someone else just filled greys out without a refresh.
 function LiveSlots({ stallId, onSnapshot, onConnect }) {
@@ -48,20 +38,6 @@ function LiveSlots({ stallId, onSnapshot, onConnect }) {
     onConnect,
   });
   return <LiveIndicator connected={connected} />;
-}
-
-// A picked time is only kept while it's still offered and has room.
-function keepBookable(picked, slotsByStall) {
-  return Object.fromEntries(Object.entries(picked).filter(([stallId, time]) =>
-    slotsByStall[stallId]?.some((slot) => toSlotValue(slot.time) === time && !slot.full)));
-}
-
-// Why a pick was dropped, so it doesn't just silently disappear.
-function droppedReason(time, slots) {
-  const slot = slots?.find((s) => toSlotValue(s.time) === time);
-  return slot?.full
-    ? `${formatTime(time)} just filled up. Pick another time.`
-    : `${formatTime(time)} has passed. Pick another time.`;
 }
 
 // Drop a picked time that has since passed or filled, so it can't be
@@ -80,34 +56,10 @@ function dropUnbookable(slotsByStall, setPicked, setNotices) {
   });
 }
 
-// The slot to pre-select from the menu's pickup preference: "ASAP" is the
-// first slot with room; a time is that slot if it has room, else the first
-// one after it that does.
-function preferredSlot(slots, preferred) {
-  const open = slots.filter((slot) => !slot.full);
-  const choice = preferred === "ASAP"
-    ? open[0]
-    : open.find((slot) => toSlotValue(slot.time) === preferred) ?? open.find((slot) => toSlotValue(slot.time) >= preferred);
-  return choice ? toSlotValue(choice.time) : null;
-}
-
-// A slot's start as an instant, in campus time today.
-function slotInstant(time) {
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-  return new Date(`${today}T${toSlotValue(time)}:00+05:30`);
-}
-
-// Drops slots after `latestPickup` (an ISO instant), if there is one.
-function trimSlots(slots, latestPickup) {
-  if (!slots || !latestPickup) return slots;
-  const cutoff = new Date(latestPickup);
-  return slots.filter((slot) => slotInstant(slot.time) <= cutoff);
-}
-
 // latestPickup: while the account is scheduled for deletion, no pickup can
 // be after this (the server enforces it too), so later slots aren't shown.
 export default function Checkout({ cartItems, total, user, onBack, onPlaced, latestPickup = null }) {
-  const router = useRouter();
+  const [askToLogIn, loginToast] = useLoginToast();
   const stalls = useMemo(() => groupByStall(cartItems), [cartItems]);
   const [slotsByStall, setSlotsByStall] = useState({});
   const [picked, setPicked] = useState({});
@@ -183,7 +135,8 @@ export default function Checkout({ cartItems, total, user, onBack, onPlaced, lat
     } catch (err) {
       // Session expired mid-checkout: log in again, the bag is kept.
       if (err.status === 401 || err.status === 403) {
-        router.push("/login?next=/");
+        askToLogIn();
+        setPlacing(false);
         return;
       }
       setError(err.message);
@@ -279,6 +232,7 @@ export default function Checkout({ cartItems, total, user, onBack, onPlaced, lat
           </button>
         </div>
       </form>
+      {loginToast}
     </aside>
   );
 }

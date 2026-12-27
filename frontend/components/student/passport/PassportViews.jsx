@@ -34,7 +34,7 @@ export function Stamp({ name, tried = false, ink = "#1F6B43", size = 64, rotate 
 function Bar({ value, color = "#163D29", track = "#E6EAE5", height = 6 }) {
   return (
     <span aria-hidden="true" className="block overflow-hidden rounded-full" style={{ height, background: track }}>
-      <span className="block h-full rounded-full" style={{ width: value > 0 ? `${Math.max(3, Math.round(value * 100))}%` : 0, background: color }} />
+      <span className="bar-fill block h-full rounded-full" style={{ width: value > 0 ? `${Math.max(3, Math.round(value * 100))}%` : 0, background: color }} />
     </span>
   );
 }
@@ -172,7 +172,7 @@ export function NewStampCard({ stall, items, passport, onClose }) {
       <div className="new-stamp w-full max-w-sm overflow-hidden rounded-3xl bg-white text-ink shadow-2xl">
         <div className="flex flex-col items-center bg-deck px-5 pt-5 pb-6 text-center text-white">
           <p className="text-xs font-semibold tracking-[.05em] text-on-deck uppercase">Picked up · {stall.name}</p>
-          <div className="my-5 flex size-40 -rotate-12 rounded-full border-4 border-[#F3D9A6] p-1.5 text-[#F3D9A6]">
+          <div className="stamp-drop my-5 flex size-40 -rotate-12 rounded-full border-4 border-[#F3D9A6] p-1.5 text-[#F3D9A6]">
             <div className="flex size-full flex-col items-center justify-center gap-1 rounded-full border-[1.5px] border-dashed border-[#F3D9A6]">
               <span className="max-w-[80%] truncate text-[11px] font-semibold tracking-[.14em] uppercase">{stall.name}</span>
               <span className="font-serif text-[44px] leading-none">{letters(first.menuItemName)}</span>

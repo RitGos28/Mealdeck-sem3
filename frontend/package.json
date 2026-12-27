@@ -8,7 +8,8 @@
     "prebuild": "node scripts/copy-ocr-assets.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test \"lib/**/*.test.mjs\""
   },
   "dependencies": {
     "@stomp/stompjs": "7.1.1",

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { castVote, soldOutTimes, useMyVotes, useStore, voteCounts } from "../../lib/dishSignals";
 import { formatTime } from "../../lib/api";
+import { useLoginToast } from "../useLoginToast";
 
 // "Often sold out by 2:00 PM (6 of the last 28 days)", learned from sold-out
 // reports (SoldOutService). For a dish with sizes, the size that sells out
@@ -37,19 +37,20 @@ export function VoteSummary({ itemIds, className = "" }) {
 }
 
 // "Had this? Amazing / Not worth it." Any logged-in student can vote once
-// per dish (tap your choice again to take it back); others are sent to log
-// in. Only totals are ever shown, never who voted.
+// per dish (tap your choice again to take it back); others are asked to
+// log in. Only totals are ever shown, never who voted.
 export function VoteButtons({ item, user }) {
-  const router = useRouter();
+  const [askToLogIn, loginToast] = useLoginToast();
   const isStudent = user?.role === "STUDENT";
   const mine = useMyVotes(isStudent);
   const current = mine?.votes?.[item.id];
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [voted, setVoted] = useState(null); // the button just saved, to pop it
 
   async function choose(amazing) {
     if (!isStudent) {
-      router.push("/login?next=/");
+      askToLogIn();
       return;
     }
     setSaving(true);
@@ -57,8 +58,11 @@ export function VoteButtons({ item, user }) {
     try {
       const vote = current === amazing ? null : amazing ? "AMAZING" : "NOT_WORTH_IT";
       await castVote(item.id, vote);
+      setVoted(vote === null ? null : amazing);
     } catch (err) {
-      setError(err.status === 401 || err.status === 403 ? "Log in as a student to vote." : err.message);
+      // The login ran out while the page was open.
+      if (err.status === 401 || err.status === 403) askToLogIn();
+      else setError(err.message);
     } finally {
       setSaving(false);
     }
@@ -70,7 +74,7 @@ export function VoteButtons({ item, user }) {
       aria-pressed={current === amazing}
       disabled={saving}
       onClick={() => choose(amazing)}
-      className={`h-10 flex-1 rounded-full text-sm transition-colors disabled:opacity-60 ${current === amazing ? "bg-deck font-semibold text-white" : "border border-field font-medium text-ink hover:border-deck"}`}
+      className={`press h-10 flex-1 rounded-full text-sm disabled:opacity-60 ${voted === amazing ? "pop " : ""}${current === amazing ? "bg-deck font-semibold text-white" : "border border-field font-medium text-ink hover:border-deck"}`}
     >
       {label}
     </button>
@@ -85,6 +89,7 @@ export function VoteButtons({ item, user }) {
       </div>
       <VoteSummary itemIds={[item.id]} className="mt-2" />
       {error && <p className="mt-1 text-xs text-danger" role="alert">{error}</p>}
+      {loginToast}
     </section>
   );
 }

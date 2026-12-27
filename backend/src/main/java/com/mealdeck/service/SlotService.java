@@ -63,7 +63,10 @@ public class SlotService {
 
     /** Quarter-hour slot starts from the first one at or after opening (a
      * stall opening 8:10 starts at 8:15) up to the last one that still ends
-     * by closing time. */
+     * by closing time. A stall that closes after midnight (close earlier than
+     * open) gets today's slots on both sides of midnight: from midnight to
+     * closing, and from opening to 23:45. Slots belong to today, so a slot
+     * after midnight can't be booked the evening before. */
     private List<LocalTime> slotTimes(Stall stall) {
         LocalTime open = stall.getOpenTime() != null ? stall.getOpenTime() : DEFAULT_OPEN;
         LocalTime close = stall.getCloseTime() != null ? stall.getCloseTime() : DEFAULT_CLOSE;
@@ -73,9 +76,20 @@ public class SlotService {
         int first = (openMinute + SLOT_MINUTES - 1) / SLOT_MINUTES * SLOT_MINUTES;
         int closeMinute = close.toSecondOfDay() / 60;
         List<LocalTime> times = new ArrayList<>();
-        for (int minute = first; minute + SLOT_MINUTES <= closeMinute; minute += SLOT_MINUTES) {
-            times.add(LocalTime.ofSecondOfDay(minute * 60L));
+        if (close.isBefore(open)) {
+            addSlots(times, 0, closeMinute);
+            addSlots(times, first, MINUTES_PER_DAY);
+        } else {
+            addSlots(times, first, closeMinute);
         }
         return times;
+    }
+
+    private static final int MINUTES_PER_DAY = 24 * 60;
+
+    private static void addSlots(List<LocalTime> times, int from, int until) {
+        for (int minute = from; minute + SLOT_MINUTES <= until; minute += SLOT_MINUTES) {
+            times.add(LocalTime.ofSecondOfDay(minute * 60L));
+        }
     }
 }

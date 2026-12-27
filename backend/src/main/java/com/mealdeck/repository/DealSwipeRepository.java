@@ -19,10 +19,10 @@ public interface DealSwipeRepository extends JpaRepository<DealSwipe, Long> {
 
     long countByStudentId(Long studentId);
 
-    /** Per dish, Deal keeps since then: [menuItemId, stallId, keeps]. */
-    @Query("select s.menuItem.id, s.menuItem.stall.id, count(s) from DealSwipe s "
-            + "where s.kept = true and s.createdAt >= :since group by s.menuItem.id, s.menuItem.stall.id")
-    List<Object[]> keepsPerDishSince(@Param("since") java.time.Instant since);
+    /** Who kept which dish in Deal since then, once each: [menuItemId, stallId, studentId]. */
+    @Query("select distinct s.menuItem.id, s.menuItem.stall.id, s.student.id from DealSwipe s "
+            + "where s.kept = true and s.createdAt >= :since")
+    List<Object[]> keepersSince(@Param("since") java.time.Instant since);
 
     @Modifying
     @Query("delete from DealSwipe s where s.student.id = :studentId")

@@ -145,7 +145,7 @@ class SignupCodeTests {
     }
 
     @Test
-    void atMostFiveCodesADay() {
+    void anInboxGetsALimitedNumberOfCodesADay() {
         for (int send = 0; send < SignupCodeService.MAX_SENDS_PER_DAY; send++) {
             signupCodeService.requestCode(EMAIL);
             lastSentAgo(Duration.ofMinutes(2));

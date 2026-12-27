@@ -12,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface StallRepository extends JpaRepository<Stall, Long> {
 
+    boolean existsByName(String name);
+
     // Explicit fetch join: menuItems is lazy and open-in-view is off, so
     // StallDto.from() building each item list outside the transaction would
     // otherwise hit a LazyInitializationException.

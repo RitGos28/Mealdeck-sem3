@@ -11,6 +11,7 @@ import { PassportCard } from "./passport/PassportViews";
 import DietSwitch from "./DietSwitch";
 import DealLearningSwitch from "./DealLearningSwitch";
 import NotOfficial from "../layout/NotOfficial";
+import { useOrdersOpen } from "../../lib/useOrdersOpen";
 
 const ROLE_LABELS = { VENDOR: "Vendor", ADMIN: "Admin" };
 
@@ -45,6 +46,8 @@ function AccountContent({ user, router, deletion }) {
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState("");
   const dashboard = user.role === "VENDOR" ? "/vendor" : user.role === "ADMIN" ? "/admin" : null;
+  // My orders only once a stall takes pre-orders; until then it would be empty.
+  const ordersOpen = useOrdersOpen();
 
   async function handleLogout() {
     setLeaving(true);
@@ -82,7 +85,7 @@ function AccountContent({ user, router, deletion }) {
 
       <ul className="mt-6 divide-y divide-line overflow-hidden rounded-2xl border border-line">
         {/* Orders and the password reset (/api/auth/student/password-reset) are student-only. */}
-        {!dashboard && <Row href="/orders" hint="Live status and past pre-orders">My orders</Row>}
+        {!dashboard && ordersOpen && <Row href="/orders" hint="Live status and past pre-orders">My orders</Row>}
         {!dashboard && <Row href="/login?mode=forgot" hint="We'll email you a code">Change password</Row>}
         {!dashboard && <Row href="/account/survey" hint="Takes a minute: help us build the right thing">A few quick questions</Row>}
         <li>

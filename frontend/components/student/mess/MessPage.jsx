@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, formatInstant } from "../../../lib/api";
 import { priceText } from "../../../lib/mess";
 import BagSheet from "../../BagSheet";
+import { useLoginToast } from "../../useLoginToast";
 import StudentShell from "../StudentShell";
 import MessScreenshotImport from "./MessScreenshotImport";
 
@@ -20,7 +20,7 @@ function Back() {
 // The add form and the "isn't correct" form are the same box: a list of
 // dishes. The flag form starts from what's there now.
 function MealForm({ meal, flag, initialText = "", onClose, onSaved }) {
-  const router = useRouter();
+  const [askToLogIn, loginToast] = useLoginToast();
   const [text, setText] = useState(flag ? meal.items.join(", ") : initialText);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +36,7 @@ function MealForm({ meal, flag, initialText = "", onClose, onSaved }) {
       await onSaved();
       onClose();
     } catch (err) {
-      if (err.status === 401 || err.status === 403) { router.push("/login?next=/mess"); return; }
+      if (err.status === 401 || err.status === 403) { askToLogIn(); setSaving(false); return; }
       setError(err.message);
       if (err.status === 409) await onSaved();
       setSaving(false);
@@ -67,6 +67,7 @@ function MealForm({ meal, flag, initialText = "", onClose, onSaved }) {
           <button type="button" onClick={onClose} className="h-12 rounded-full border border-field px-5 font-semibold text-ink hover:bg-[#F4F6F3]">Cancel</button>
         </div>
       </form>
+      {loginToast}
     </BagSheet>
   );
 }
@@ -109,11 +110,21 @@ function MealRow({ meal, prediction, weekday, onAdd, onFlag }) {
 
 // /mess: what the campus mess is serving today, written by students.
 // Anyone can read it; adding or correcting a menu needs a student login.
-export default function MessPage() {
-  const [data, setData] = useState(null);
+// initialData: today's menu as a logged-out visitor sees it, from the server.
+// It's fetched again here, which adds "You added this" and the like.
+export default function MessPage({ initialData = null }) {
+  const [data, setData] = useState(initialData);
   const [error, setError] = useState(false);
   const [form, setForm] = useState(null); // { meal, flag, initialText }
   const [predicted, setPredicted] = useState([]);
+  const [askToLogIn, loginToast] = useLoginToast();
+
+  // Ask before opening the form, so nobody types a whole menu first.
+  // `user` is undefined until we know; the form handles a refusal itself.
+  function openForm(user, next) {
+    if (user === undefined || user?.role === "STUDENT") setForm(next);
+    else askToLogIn();
+  }
 
   const load = useCallback(async () => {
     try {
@@ -136,7 +147,7 @@ export default function MessPage() {
     <div className="mt-2">
       <Back />
       <h1 className="font-serif text-3xl leading-tight">Mess today</h1>
-      <p className="mt-1 text-sm text-on-deck">{day ? `${day} · ` : ""}menu added by students</p>
+      <p className="mt-1 text-sm text-on-deck" suppressHydrationWarning>{day ? `${day} · ` : ""}menu added by students</p>
     </div>
   );
 
@@ -156,8 +167,8 @@ export default function MessPage() {
                     meal={meal}
                     prediction={predicted.find((p) => p.meal === meal.meal)}
                     weekday={new Date(`${data.date}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long" })}
-                    onAdd={(m, initialText = "") => setForm({ meal: m, flag: false, initialText })}
-                    onFlag={(m) => setForm({ meal: m, flag: true })}
+                    onAdd={(m, initialText = "") => openForm(user, { meal: m, flag: false, initialText })}
+                    onFlag={(m) => openForm(user, { meal: m, flag: true })}
                   />
                 ))}
               </ul>
@@ -167,6 +178,7 @@ export default function MessPage() {
             </>
           )}
           {form && <MealForm meal={form.meal} flag={form.flag} initialText={form.initialText} onClose={() => setForm(null)} onSaved={load} />}
+          {loginToast}
         </div>
       )}
     </StudentShell>

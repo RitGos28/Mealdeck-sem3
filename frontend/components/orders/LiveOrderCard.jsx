@@ -46,7 +46,7 @@ export default function LiveOrderCard({ initialOrder }) {
       </div>
 
       <p className="mt-3">
-        <span className={`inline-flex min-h-9 items-center rounded-full px-4 text-base font-semibold ${STATUS_STYLES[order.status] ?? ""}`}>{STATUS_LABELS[order.status] ?? order.status}</span>
+        <span className={`inline-flex min-h-9 items-center rounded-full px-4 text-base font-semibold transition-colors duration-500 ${order.status === "READY" && initialOrder.status !== "READY" ? "pop " : ""}${STATUS_STYLES[order.status] ?? ""}`}>{STATUS_LABELS[order.status] ?? order.status}</span>
       </p>
 
       {order.noShowAt && (

@@ -2,8 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { api } from "../../lib/api";
+import ReportSoldOut from "./ReportSoldOut";
 import Stepper from "../student/Stepper";
 import { initials } from "../student/OrderAgain";
 import { needsSheet } from "../../lib/menuDishes";
@@ -38,10 +37,9 @@ function Thumb({ item, dimmed }) {
 // `onView`: with browseOnly, tapping the row opens a read-only look at every
 // size and option (DishDetailSheet).
 export default function MenuItemCard({ item: itemProp, dish, demoMode, quantity = 0, onAddToCart, onChangeQuantity, sub, browseOnly = false, onView }) {
-  const router = useRouter();
-  const [reporting, setReporting] = useState(false);
   const [locallyUnavailable, setLocallyUnavailable] = useState(false);
-  const [reportMessage, setReportMessage] = useState(null);
+  // Set by a tap on "+", so the stepper pops then and not on every visit.
+  const [justAdded, setJustAdded] = useState(false);
   const items = dish ? dish.items : [itemProp];
   const item = items.find((candidate) => candidate.available) ?? items[0];
   const name = dish ? dish.base : item.name;
@@ -58,37 +56,14 @@ export default function MenuItemCard({ item: itemProp, dish, demoMode, quantity 
   // click, so reporting never also opens the sheet.
   const viewable = browseOnly && Boolean(onView);
 
-  async function handleReport() {
-    if (demoMode) {
-      setLocallyUnavailable(true);
-      return;
-    }
-    setReporting(true);
-    setReportMessage(null);
-    try {
-      await api(`/api/menu-items/${item.id}/report`, { method: "POST" });
-      setReportMessage("Thanks, reported.");
-      router.refresh();
-    } catch (err) {
-      // Reporting needs a student login; anyone else gets 401/403.
-      if (err.status === 401 || err.status === 403) {
-        router.push("/login?next=/");
-        return;
-      }
-      setReportMessage(err.message);
-    } finally {
-      setReporting(false);
-    }
-  }
-
   return (
     // A list row on phones and tablets; a photo card on wide screens.
     <div onClick={viewable ? onView : undefined} className={`${viewable ? "cursor-pointer " : ""}-mx-2 flex min-h-[70px] items-center gap-3.5 border-b border-[#EEF1ED] px-2 py-2.5 transition-colors hover:bg-[#F6F8F5] lg:relative lg:mx-0 lg:h-full lg:flex-col lg:items-stretch lg:gap-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-line lg:p-0 lg:hover:bg-white lg:hover:shadow-[0_12px_30px_-18px_rgba(20,60,38,.45)]`}>
       <Thumb item={item} dimmed={!available} />
       <div className="flex min-w-0 flex-1 items-center gap-3.5 lg:px-3 lg:pt-6 lg:pb-2.5">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          {vegKinds.map((veg) => <VegDot key={String(veg)} veg={veg} />)}
+        <div className="flex items-start gap-1.5">
+          {vegKinds.map((veg) => <span key={String(veg)} className="mt-1 flex shrink-0 lg:mt-0.5"><VegDot veg={veg} /></span>)}
           {viewable
             ? <button type="button" aria-label={`${name}, see sizes and options`} className={`min-w-0 text-left text-[15px] font-medium lg:line-clamp-2 lg:text-[13.5px] lg:leading-snug ${available ? "text-ink" : "text-muted"}`}>{name}</button>
             : <span className={`text-[15px] font-medium lg:line-clamp-2 lg:text-[13.5px] lg:leading-snug ${available ? "text-ink" : "text-muted"}`}>{name}</span>}
@@ -101,17 +76,12 @@ export default function MenuItemCard({ item: itemProp, dish, demoMode, quantity 
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3">
             <span className="text-sm text-muted lg:text-[13px] lg:font-semibold lg:text-ink">{sized ? `from ₹${minPrice}` : `₹${item.price}`}</span>
             {/* A size group spans several items, so sold-out is reported per size by the stall instead. */}
-            {/* Menu-only stalls too: a dish can be out of stock whether or not you can pre-order it. */}
-            {!sized && (
-              <button type="button" className="-my-2 py-2 text-left text-xs text-muted underline-offset-2 hover:text-ink hover:underline disabled:cursor-default disabled:opacity-60" disabled={reporting} onClick={(event) => { event.stopPropagation(); handleReport(); }}>
-                {reporting ? "Reporting…" : "Report out of stock"}
-              </button>
-            )}
+            {/* A tappable menu-only row has the report button in its sheet. */}
+            {!sized && !viewable && <ReportSoldOut item={item} demoMode={demoMode} onReported={() => setLocallyUnavailable(true)} className="-my-2 py-2 text-left" />}
           </div>
         ) : (
           <p className="mt-0.5 text-sm text-muted">Sold out today</p>
         )}
-        {reportMessage && <p className="mt-0.5 text-xs text-muted" role="status">{reportMessage}</p>}
       </div>
       {available && !browseOnly && (
         // On wide-screen cards it sits on the photo's bottom corner.
@@ -122,8 +92,8 @@ export default function MenuItemCard({ item: itemProp, dish, demoMode, quantity 
               {quantity > 0 && <span className="text-[11px] font-semibold text-deck">{quantity} in bag</span>}
             </div>
           ) : quantity > 0
-            ? <Stepper name={name} quantity={quantity} onChange={onChangeQuantity} />
-            : <button type="button" onClick={onAddToCart} aria-label={`Add ${name}`} className="flex size-11 shrink-0 items-center justify-center rounded-full border border-field bg-white text-xl text-ink transition-colors hover:border-deck hover:bg-mint">+</button>}
+            ? <div className={justAdded ? "pop" : undefined}><Stepper name={name} quantity={quantity} onChange={onChangeQuantity} /></div>
+            : <button type="button" onClick={() => { setJustAdded(true); onAddToCart(); }} aria-label={`Add ${name}`} className="press flex size-11 shrink-0 items-center justify-center rounded-full border border-field bg-white text-xl text-ink hover:border-deck hover:bg-mint">+</button>}
         </div>
       )}
       </div>
