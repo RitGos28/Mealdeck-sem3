@@ -1,0 +1,9 @@
+# Scrapes the backend's metrics (JVM, HTTP requests, DB pool) every 15 s.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: mealdeck-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["backend:8081"]

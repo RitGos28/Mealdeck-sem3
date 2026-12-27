@@ -43,6 +43,17 @@
 			<artifactId>spring-boot-starter-session-jdbc</artifactId>
 		</dependency>
 
+		<!-- Metrics for Prometheus (see monitoring/). Served on a separate
+		     management port that nginx never routes to, so it is not public. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+		</dependency>
+
 		<dependency>
 			<groupId>com.mysql</groupId>
 			<artifactId>mysql-connector-j</artifactId>

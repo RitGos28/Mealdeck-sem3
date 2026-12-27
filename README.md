@@ -38,6 +38,40 @@ browser ──► Cloudflare ──► cloudflared tunnel ──► nginx :8081 
 - **Frontend:** Next.js (App Router) with Tailwind.
 - **Database:** MySQL 8.4 in production. An in-memory H2 database is used for tests and `./run.sh --demo`.
 
+### Pipeline and runtime at a glance
+
+```mermaid
+flowchart LR
+    dev([Developer]) -->|feature branch + PR| gh[GitHub]
+    gh -->|push / PR| ci
+
+    subgraph ci [CI: GitHub-hosted runner]
+        direction TB
+        t1[Backend tests, H2] --> t2[Frontend lint + build] --> t3[Docker image builds]
+    end
+
+    ci -->|green, merge to main| cd
+
+    subgraph cd [CD: self-hosted runner on the ProLiant]
+        direction TB
+        d1["docker compose up -d --build --wait"] --> d2[nginx test + reload] --> d3["Smoke test: API + WebSocket 101"]
+    end
+
+    cd --> stack
+
+    subgraph stack [Production: Docker Compose]
+        direction TB
+        nginx[nginx] --> fe[Next.js]
+        nginx -->|/api, /api/ws| be[Spring Boot]
+        be --> db[(MySQL 8.4)]
+        prom[Prometheus] -.->|scrape :8081| be
+        graf[Grafana] --> prom
+    end
+
+    user([Student's browser]) --> cf[Cloudflare] --> tun[cloudflared tunnel] --> nginx
+    cron[Nightly cron] -->|backup-prod.sh| db
+```
+
 ## Run it locally
 
 ### Full stack with Docker
@@ -117,12 +151,27 @@ The production env file lives at `~/mealdeck.env` on the server, outside the che
 
 Docker layer caching keeps rebuilds fast. After a source-only change, the deploy log shows the dependency layers as `CACHED`.
 
+## Monitoring
+
+The backend exposes Prometheus metrics (JVM, HTTP request counts and latency, DB pool) at `/actuator/prometheus` on a **separate management port, 8081**. That port isn't published and nginx doesn't route to it, so only containers on the compose network can read it. `/healthz` stays the liveness check used by Docker and the deploy smoke test.
+
+The dashboards are opt-in, so a normal deploy doesn't pay for them:
+
+```bash
+docker compose -p mealdeck --env-file ~/mealdeck.env --profile monitoring up -d
+```
+
+- **Prometheus:** `127.0.0.1:9090`, 15 days of history.
+- **Grafana:** `127.0.0.1:3001`, user `admin`, password `GRAFANA_PASSWORD` from the env file. A "MealDeck backend" dashboard is provisioned from `monitoring/grafana/dashboards/`: up/down, requests per second with 5xx, p95 latency, JVM heap and DB connections.
+- Both bind to localhost only. Reach them over Tailscale or an SSH tunnel, never through the public site.
+
 ## Project layout
 
 ```
 backend/    Spring Boot API (model, repository, service, web, security, config)
 frontend/   Next.js app (app/ routes, components/, lib/)
 nginx/      Reverse proxy config, mounted into the nginx container
+monitoring/ Prometheus config and the provisioned Grafana dashboard
 .github/    CI/CD workflow
 ```
 
