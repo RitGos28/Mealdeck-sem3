@@ -1,6 +1,7 @@
 import { cache, Suspense } from "react";
 import MenuExperience from "../components/MealDeckApp";
 import MenuSkeleton from "../components/MenuSkeleton";
+import MenuUnavailable from "../components/MenuUnavailable";
 import demoStalls from "../data/demoMenu";
 import { baseOpenGraph } from "../lib/seo";
 
@@ -56,9 +57,11 @@ export default async function MenuPage() {
 
   try {
     stalls = await getStalls();
-  } catch {
-    // Keep the UI usable when someone is working on the frontend without
-    // starting the optional Java/MySQL service.
+  } catch (error) {
+    console.error("Couldn't load the stalls:", error);
+    // Sample stalls are for working on the frontend without the backend.
+    // Students must never see them: the dishes and prices are made up.
+    if (process.env.NODE_ENV !== "development") return <MenuUnavailable />;
     stalls = demoStalls;
     demoMode = true;
   }
